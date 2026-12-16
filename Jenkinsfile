@@ -27,13 +27,6 @@ def deploy(String environmentName, Map config) {
 pipeline {
     agent any
 
-    parameters {
-        choice(
-            name: 'ENVIRONMENT',
-            choices: ['DEV', 'QA', 'UAT'],
-            description: 'Select deployment environment'
-        )
-    }
 
     stages {
         stage('Select environment') {
