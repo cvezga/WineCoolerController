@@ -5,15 +5,47 @@ def environments = [
     QA: [
         SERVER: 'vultr'
     ],
-    PRORD: [
+    PROD: [
         SERVER: 'vultr'
     ],
 
 ]
+
+// Reusable function
+def deploy(environmentName) {
+    def config = environments[environmentName]
+
+    echo "Deploying to ${environmentName}"
+    echo "Server: ${config.server}"
+    echo "Registry: ${config.dockerRegistry}"
+
+    sh """
+        echo Deploying to ${config.server}
+        docker pull ${config.dockerRegistry}:latest
+    """
+}
+
+
 pipeline {
     agent any
 
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ['DEV', 'QA', 'UAT'],
+            description: 'Deployment environment'
+        )
+    }
+
     stages {
+        stage('Deploy') {
+            steps {
+                script {
+                    deploy(params.ENVIRONMENT)
+                }
+            }
+        }
+
         stage('Checkout') {
             steps {
                 echo 'Checking out source code'
