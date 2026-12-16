@@ -12,16 +12,14 @@ def environments = [
 ]
 
 // Reusable function
-def deploy(environmentName) {
-    def config = environments[environmentName]
+def deploy(String environmentName, Map config) {
 
     echo "Deploying to ${environmentName}"
     echo "Server: ${config.server}"
-    echo "Registry: ${config.dockerRegistry}"
+    echo "Registry: ${config.registry}"
 
     sh """
-        echo Deploying to ${config.server}
-        docker pull ${config.dockerRegistry}:latest
+        echo Deploying application to ${config.server}
     """
 }
 
@@ -33,7 +31,7 @@ pipeline {
         choice(
             name: 'ENVIRONMENT',
             choices: ['DEV', 'QA', 'UAT'],
-            description: 'Deployment environment'
+            description: 'Select deployment environment'
         )
     }
 
@@ -41,7 +39,12 @@ pipeline {
         stage('Deploy to environment') {
             steps {
                 script {
-                    deploy(params.ENVIRONMENT)
+                    def selectedEnvironment = params.ENVIRONMENT
+
+                    deploy(
+                        selectedEnvironment,
+                        environments[selectedEnvironment]
+                    )
                 }
             }
         }
