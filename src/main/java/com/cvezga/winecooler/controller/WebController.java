@@ -1,4 +1,4 @@
-package com.cvezga.winecoolercontroller.controller;
+package com.cvezga.winecooler.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -1,4 +1,4 @@
-package com.cvezga.winecoolercontroller;
+package com.cvezga.winecooler;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -6,10 +6,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableScheduling
-public class WineCoolerControllerApplication {
+public class WineCoolerApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(WineCoolerControllerApplication.class, args);
+        SpringApplication.run(WineCoolerApplication.class, args);
     }
 
 }

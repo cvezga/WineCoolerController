@@ -1,14 +1,18 @@
-package com.cvezga.winecoolercontroller.service;
+package com.cvezga.winecooler.service;
 
 import com.pi4j.Pi4J;
 import com.pi4j.io.gpio.digital.DigitalInput;
 import com.pi4j.io.gpio.digital.DigitalOutput;
 import com.pi4j.io.gpio.digital.DigitalState;
 import com.pi4j.io.gpio.digital.PullResistance;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.util.concurrent.CountDownLatch;
 
 public class RaspberryPiGpioApp {
+
+    private static final Logger logger = LogManager.getLogger(RaspberryPiGpioApp.class);
 
     private static final int RELAY_GPIO = 17;
     private static final int BUTTON_GPIO = 22;
@@ -38,14 +42,14 @@ public class RaspberryPiGpioApp {
             button.addListener(event -> {
                 if (event.state() == DigitalState.HIGH) {
                     relay.high();
-                    System.out.println("Button pressed - relay ON");
+                    logger.info("Button pressed - relay ON");
                 } else {
                     relay.low();
-                    System.out.println("Button released - relay OFF");
+                    logger.info("Button released - relay OFF");
                 }
             });
 
-            System.out.println("GPIO application running.");
+            logger.info("GPIO application running.");
 
             // Keep the application alive until interrupted.
             new CountDownLatch(1).await();

@@ -1,4 +1,4 @@
-package com.cvezga.winecoolercontroller.dto;
+package com.cvezga.winecooler.dto;
 
 import lombok.Data;
 

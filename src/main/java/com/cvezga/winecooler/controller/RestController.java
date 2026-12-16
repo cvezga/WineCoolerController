@@ -1,8 +1,7 @@
-package com.cvezga.winecoolercontroller.controller;
+package com.cvezga.winecooler.controller;
 
-import com.cvezga.winecoolercontroller.service.TemperatureReader;
+import com.cvezga.winecooler.service.TemperatureReader;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.Mapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.ArrayList;

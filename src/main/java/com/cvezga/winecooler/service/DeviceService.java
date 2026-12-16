@@ -1,6 +1,6 @@
-package com.cvezga.winecoolercontroller.service;
+package com.cvezga.winecooler.service;
 
-import com.cvezga.winecoolercontroller.dto.Device;
+import com.cvezga.winecooler.dto.Device;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import java.util.HashMap;

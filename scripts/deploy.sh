@@ -1,1 +1,1 @@
-scp ../target/WineCoolerController-*.jar cvezga@piwinecooler:/home/cvezga/wincollercontroller/.
+scp ../target/WineCoolerController-*.jar cvezga@piwinecooler:/home/cvezga/winecoolercontroller/app.jar

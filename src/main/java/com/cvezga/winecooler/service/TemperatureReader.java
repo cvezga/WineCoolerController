@@ -1,4 +1,4 @@
-package com.cvezga.winecoolercontroller.service;
+package com.cvezga.winecooler.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,7 +50,7 @@ public class TemperatureReader {
         return temperatureMap;
     }
 
-    @Scheduled(fixedRate = 10_000)
+    @Scheduled(fixedRate = 60_000)
     public void readTemperature() throws Exception {
 
         if (temperatureMap == null) {
@@ -73,7 +73,7 @@ public class TemperatureReader {
                             String sensorId = sensor.toString().split("/")[5].trim();
                             log.info("Temperature path: {} sensor_id:{} -> {} °C ({} °F)", sensor.toAbsolutePath(), sensorId, celsius, celsius * 9 / 5 + 32);
                             Sensor sensorObj = temperatureMap.get(sensorId);
-                            //System.out.println(temperatureMap.keySet());
+                            //log.info(temperatureMap.keySet());
                             if (sensorObj != null) {
                                 sensorObj.temperature = celsius;
                                 log.info("Temperature {}: {} °C ({} °F)", sensorId, sensorObj.getTemperature(), sensorObj.getTemperature() * 9 / 5 + 32);
@@ -133,4 +133,22 @@ public class TemperatureReader {
             return temperature + offset;
         }
     }
+
+    /**
+     * sample method
+     *
+    @Scheduled(fixedDelay = 5000)
+    public void controlTemperature() {
+
+        double temperature = temperatureService
+                .getCurrentTemperature();
+
+        if (temperature >= 13.0 && !peltierService.isOn()) {
+            peltierService.turnOn();
+        }
+
+        if (temperature <= 11.0 && peltierService.isOn()) {
+            peltierService.turnOff();
+        }
+    }**/
 }

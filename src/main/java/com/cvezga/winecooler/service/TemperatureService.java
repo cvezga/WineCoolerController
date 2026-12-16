@@ -1,6 +1,6 @@
-package com.cvezga.winecoolercontroller.service;
+package com.cvezga.winecooler.service;
 
-import com.cvezga.winecoolercontroller.dto.Device;
+import com.cvezga.winecooler.dto.Device;
 
 public class TemperatureService {
     
