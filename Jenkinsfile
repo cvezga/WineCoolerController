@@ -36,6 +36,21 @@ pipeline {
     }
 
     stages {
+        stage('Select environment') {
+            steps {
+                script {
+                    timeout(time: 10, unit: 'MINUTES') {
+                        env.TARGET_ENV = input(
+                            message: 'Select the target environment',
+                            ok: 'Continue',
+                            parameters: [
+                                choice(name: 'ENVIRONMENT', choices: ['DEV', 'QA', 'PROD'], description: 'Environment')
+                            ]
+                        )
+                    }
+                }
+            }
+        }
         stage('Deploy to environment') {
             steps {
                 script {
