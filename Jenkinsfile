@@ -47,12 +47,7 @@ pipeline {
         stage('Deploy to environment') {
             steps {
                 script {
-                    def selectedEnvironment = params.ENVIRONMENT
-
-                    deploy(
-                        selectedEnvironment,
-                        environments[selectedEnvironment]
-                    )
+                    deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
                 }
             }
         }
