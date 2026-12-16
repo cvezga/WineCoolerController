@@ -14,15 +14,27 @@ pipeline {
     agent any
 
     stages {
-        stage('Hello') {
+        stage('Checkout') {
             steps {
-                echo 'Hello from Jenkins running on my Mac!'
+                echo 'Checking out source code'
             }
         }
 
-        stage('Java') {
+        stage('Build') {
             steps {
-                sh 'java -version'
+                echo 'Building application'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo 'Running tests'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'Deploying application'
             }
         }
     }
