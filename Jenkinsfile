@@ -47,38 +47,37 @@ pipeline {
                 }
             }
         }
-        stage('Deploy') {
+        stage("Deploy to ${env.TARGET_ENV}") {
             steps {
                 script {
-                    stage("Deploy to ${env.TARGET_ENV}") {
-                        deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
-                    }
+                    deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
                 }
             }
         }
+    }
 
-        stage('Checkout') {
-            steps {
-                echo 'Checking out source code'
-            }
-        }
-
-        stage('Build') {
-            steps {
-                echo 'Building application'
-            }
-        }
-
-        stage('Test') {
-            steps {
-                echo 'Running tests'
-            }
-        }
-
-        stage('Deploy') {
-            steps {
-                echo 'Deploying application'
-            }
+    stage('Checkout') {
+        steps {
+            echo 'Checking out source code'
         }
     }
+
+    stage('Build') {
+        steps {
+            echo 'Building application'
+        }
+    }
+
+    stage('Test') {
+        steps {
+            echo 'Running tests'
+        }
+    }
+
+    stage('Deploy') {
+        steps {
+            echo 'Deploying application'
+        }
+    }
+}
 }
