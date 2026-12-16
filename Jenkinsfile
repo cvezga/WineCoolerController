@@ -47,10 +47,12 @@ pipeline {
                 }
             }
         }
-        stage("Deploy to ${env.TARGET_ENV}") {
+        stage('Deploy') {          // literal name (required)
             steps {
                 script {
-                    deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
+                    stage("Deploy to ${env.TARGET_ENV}") {   // dynamic name allowed here
+                        deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
+                    }
                 }
             }
         }
