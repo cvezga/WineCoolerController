@@ -54,30 +54,30 @@ pipeline {
                 }
             }
         }
-    }
 
-    stage('Checkout') {
-        steps {
-            echo 'Checking out source code'
+
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                echo 'Building application'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo 'Running tests'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'Deploying application'
+            }
         }
     }
-
-    stage('Build') {
-        steps {
-            echo 'Building application'
-        }
-    }
-
-    stage('Test') {
-        steps {
-            echo 'Running tests'
-        }
-    }
-
-    stage('Deploy') {
-        steps {
-            echo 'Deploying application'
-        }
-    }
-}
 }
