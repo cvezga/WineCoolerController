@@ -38,7 +38,7 @@ pipeline {
     }
 
     stages {
-        stage('Enrironment') {
+        stage('Deploy to environment') {
             steps {
                 script {
                     deploy(params.ENVIRONMENT)
