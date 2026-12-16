@@ -41,6 +41,9 @@ pipeline {
                             ]
                         )
                     }
+
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${env.TARGET_ENV}"
+                    currentBuild.description = "Environment: ${env.TARGET_ENV}"
                 }
             }
         }
