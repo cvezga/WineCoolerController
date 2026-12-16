@@ -47,10 +47,12 @@ pipeline {
                 }
             }
         }
-        stage('Deploy to environment') {
+        stage('Deploy') {
             steps {
                 script {
-                    deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
+                    stage("Deploy to ${env.TARGET_ENV}") {
+                        deploy(env.TARGET_ENV, environments[env.TARGET_ENV])
+                    }
                 }
             }
         }
