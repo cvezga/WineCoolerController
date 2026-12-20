@@ -1,7 +1,10 @@
 package com.cvezga.winecooler.controller;
 
+import com.cvezga.winecooler.service.ChamberService;
 import com.cvezga.winecooler.service.TemperatureReader;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.ArrayList;
@@ -12,9 +15,11 @@ import java.util.List;
 public class RestController {
 
     private final TemperatureReader temperatureReader;
+    private final ChamberService chamberService;
 
-    public RestController(TemperatureReader temperatureReader) {
+    public RestController(TemperatureReader temperatureReader, ChamberService chamberService) {
         this.temperatureReader = temperatureReader;
+        this.chamberService = chamberService;
     }
 
     @GetMapping("/temperature")
@@ -26,4 +31,20 @@ public class RestController {
 
         return list;
     }
+
+    @PutMapping("/{chamber}/light/on")
+    public boolean turnLightOn(@PathVariable String chamber) {
+        ChamberService.CHAMBER chb = ChamberService.CHAMBER.valueOf(chamber);
+
+        return chamberService.turnOnLight(chb);
+    }
+
+    @PutMapping("/{chamber}/light/off")
+    public boolean turnLightOff(@PathVariable String chamber) {
+        ChamberService.CHAMBER chb = ChamberService.CHAMBER.valueOf(chamber);
+
+        return chamberService.turnOffLight(chb);
+    }
+
+
 }

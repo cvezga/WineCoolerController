@@ -58,20 +58,22 @@ public class GpioService {
         log.info("Initialized 8 GPIO relays");
     }
 
-    public void turnOn(int relayNumber) {
+    public boolean turnOn(int relayNumber) {
 
         getRelay(relayNumber).low();
-        relayStatus.put(relayNumber, true);
-
+        Boolean put = relayStatus.put(relayNumber, true);
         log.info("Relay " + relayNumber + " ON");
+
+        return put;
     }
 
-    public void turnOff(int relayNumber) {
+    public boolean turnOff(int relayNumber) {
 
         getRelay(relayNumber).high();
-        relayStatus.put(relayNumber, false);
-
+        Boolean put = relayStatus.put(relayNumber, false);
         log.info("Relay " + relayNumber + " OFF");
+
+        return put;
     }
 
     public void turnAllOn() {
