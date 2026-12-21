@@ -1,8 +1,10 @@
 package com.cvezga.winecooler.controller;
 
 import com.cvezga.winecooler.dto.ChamberState;
+import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
 import com.cvezga.winecooler.service.ChamberService;
+import com.cvezga.winecooler.service.RealTemperatureReader;
 import com.cvezga.winecooler.service.TemperatureReader;
 import com.cvezga.winecooler.service.WineCoolerService;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -38,28 +40,28 @@ public class RestController {
     public List<Double> temperature() {
         List<Double> list = new ArrayList<>();
 
-        list.add(temperatureReader.getTemperature("upper"));
-        list.add(temperatureReader.getTemperature("lower"));
+        list.add(temperatureReader.getTemperature(ChamberLocation.UPPER));
+        list.add(temperatureReader.getTemperature(ChamberLocation.LOWER));
 
         return list;
     }
 
     @PutMapping("/{chamber}/light/on")
     public boolean turnLightOn(@PathVariable String chamber) {
-        ChamberState.ChamberLocation chamberLocation = ChamberState.ChamberLocation.valueOf(chamber);
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
 
         return chamberService.turnOnLight(chamberLocation);
     }
 
     @PutMapping("/{chamber}/light/off")
     public boolean turnLightOff(@PathVariable String chamber) {
-        ChamberState.ChamberLocation chamberLocation = ChamberState.ChamberLocation.valueOf(chamber);
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
 
         return chamberService.turnOffLight(chamberLocation);
     }
 
     @GetMapping("/chambers")
-    public List<ChamberState> getChamberStates(){
+    public List<ChamberState> getChamberStates() {
         List<ChamberState> chambers = new ArrayList<>();
         chambers.add(upperChamberState);
         chambers.add(lowerChamberState);
@@ -67,7 +69,7 @@ public class RestController {
     }
 
     @PutMapping("/winecooler/{state}")
-    public String setWineCoolerState(@PathVariable("state") String state){
+    public String setWineCoolerState(@PathVariable("state") String state) {
         OnOffState newState = OnOffState.valueOf(state.toUpperCase());
         this.winCoolerService.setState(newState);
         return "ok";

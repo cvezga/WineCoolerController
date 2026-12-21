@@ -1,5 +1,6 @@
 package com.cvezga.winecooler.dto;
 
+import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
 import lombok.Data;
 import org.springframework.stereotype.Component;
@@ -12,9 +13,7 @@ import java.util.List;
 public class ChamberState {
 
 
-    public enum ChamberLocation {UPPER, LOWER}
 
-    ;
 
     private String name;
     private ChamberLocation chamberLocation;

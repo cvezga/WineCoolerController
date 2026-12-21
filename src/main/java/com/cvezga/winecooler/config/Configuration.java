@@ -2,6 +2,7 @@ package com.cvezga.winecooler.config;
 
 
 import com.cvezga.winecooler.dto.ChamberState;
+import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -34,7 +35,7 @@ public class Configuration {
     public ChamberState upperChamber() {
         return new ChamberState(
                 "Upper Chamber",
-                ChamberState.ChamberLocation.UPPER,
+                ChamberLocation.UPPER,
                 OnOffState.OFF,
                 upperChamberRelayLight,
                 upperChamberRelayExternalFan,
@@ -47,7 +48,7 @@ public class Configuration {
     public ChamberState lowerChamber() {
         return new ChamberState(
                 "Lower Chamber",
-                ChamberState.ChamberLocation.LOWER,
+                ChamberLocation.LOWER,
                 OnOffState.OFF,
                 lowerChamberRelayLight,
                 lowerChamberRelayExternalFan,

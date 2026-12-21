@@ -1,6 +1,7 @@
 package com.cvezga.winecooler.service;
 
 import com.cvezga.winecooler.dto.ChamberState;
+import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,7 +54,7 @@ public class ChamberService {
         }
     }
 
-    public boolean turnOnLight(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOnLight(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         int relay = chamberState.getLightRelay();
         return turnOn(relay);
@@ -64,7 +65,7 @@ public class ChamberService {
         return turnOn(relay);
     }
 
-    public boolean turnOffLight(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOffLight(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         int relay = chamberState.getLightRelay();
         return turnOff(relay);
@@ -114,7 +115,7 @@ public class ChamberService {
         return gpioService.turnOff(relay);
     }
 
-    private ChamberState getChamber(ChamberState.ChamberLocation chamberLocation) {
+    private ChamberState getChamber(ChamberLocation chamberLocation) {
         switch (chamberLocation) {
             case UPPER:
                 return upperChamberState;

@@ -1,6 +1,7 @@
 package com.cvezga.winecooler.service;
 
 import com.cvezga.winecooler.dto.ChamberState;
+import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -31,13 +32,18 @@ public class WineCoolerService {
     @Value("${lower_chamber_relay.peltier:13}")
     private int lowerChamberRelayPeltier;
 
-    private ChamberState upperChamberState;
-    private ChamberState lowerChamberState;
+    private final TemperatureReader temperatureReader;
+
+    private final ChamberState upperChamberState;
+    private final ChamberState lowerChamberState;
     private OnOffState winCoolerStatus;
 
     public WineCoolerService(
+            TemperatureReader temperatureReader,
             @Qualifier("upperChamber") ChamberState upperChamber,
             @Qualifier("lowerChamber") ChamberState lowerChamber) {
+
+        this.temperatureReader = temperatureReader;
 
         this.winCoolerStatus = OnOffState.OFF;
 
@@ -52,89 +58,95 @@ public class WineCoolerService {
     }
 
 
-    public Double getTemperature(ChamberState.ChamberLocation chamberLocation) {
+    public Double getTemperature(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getTemperature();
     }
 
 
-    public OnOffState getChamberStatus(ChamberState.ChamberLocation chamberLocation) {
+    public OnOffState getChamberStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getStatus();
     }
 
 
-    public boolean turnOnLight(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOnLight(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setLightStatus(OnOffState.ON);
         return true;
     }
 
 
-    public boolean turnOffLight(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOffLight(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setLightStatus(OnOffState.OFF);
         return true;
     }
 
 
-    public OnOffState getLightStatus(ChamberState.ChamberLocation chamberLocation) {
+    public OnOffState getLightStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getLightStatus();
     }
 
 
-    public boolean turnOnInternalFan(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOnInternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setInternalFanStatus(OnOffState.ON);
         return true;
     }
 
 
-    public boolean turnOffInternalFan(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOffInternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setInternalFanStatus(OnOffState.OFF);
         return true;
     }
 
 
-    public OnOffState getInternalFantStatus(ChamberState.ChamberLocation chamberLocation) {
+    public OnOffState getInternalFantStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getInternalFanStatus();
     }
 
 
-    public boolean turnOnExternalFan(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOnExternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setExternalFanStatus(OnOffState.ON);
         return true;
     }
 
 
-    public boolean turnOffExternalFan(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOffExternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setExternalFanStatus(OnOffState.OFF);
         return true;
     }
 
 
-    public OnOffState getExternalFantStatus(ChamberState.ChamberLocation chamberLocation) {
+    public OnOffState getExternalFantStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getExternalFanStatus();
     }
 
 
-    public boolean turnOnPeltier(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOnPeltier(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setPeltierStatus(OnOffState.ON);
         return true;
     }
 
 
-    public boolean turnOffPeltier(ChamberState.ChamberLocation chamberLocation) {
+    public boolean turnOffPeltier(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setPeltierStatus(OnOffState.OFF);
         return true;
     }
 
 
-    public OnOffState getPeltierStatus(ChamberState.ChamberLocation chamberLocation) {
+    public OnOffState getPeltierStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getPeltierStatus();
     }
 
 
-    public void checkTemperature(ChamberState.ChamberLocation chamberLocation) {
+    public void checkTemperature(ChamberLocation chamberLocation) {
+        try {
+            this.temperatureReader.readTemperature();
+
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
 
     }
 
-    private ChamberState getChamber(ChamberState.ChamberLocation chamberLocation) {
+    private ChamberState getChamber(ChamberLocation chamberLocation) {
         switch (chamberLocation) {
             case UPPER:
                 return upperChamberState;

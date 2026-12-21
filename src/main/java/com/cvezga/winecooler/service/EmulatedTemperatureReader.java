@@ -1,0 +1,148 @@
+package com.cvezga.winecooler.service;
+
+import com.cvezga.winecooler.enums.ChamberLocation;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.logging.log4j.core.config.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+@Slf4j
+@Service
+@ConditionalOnProperty(
+        name = "winecooler.gpio.mode",
+        havingValue = "emulated",
+        matchIfMissing = true
+)
+public class EmulatedTemperatureReader implements TemperatureReader {
+
+    @Value("${temp.upper.sensor.id:28-000000232521}")
+    private String upperSensorId;
+    @Value("${temp.upper.sensor.offset:0}")
+    private double upperSensorOffset;
+    @Value("${temp.lower.sensor.id:28-000000227c74}")
+    private String lowerSensorId;
+    @Value("${temp.lower.sensor.offset:0.625}")
+    private double lowerSensorOffset;
+
+    private List<Path> sensors;
+
+    private Map<String, Sensor> temperatureMap;
+
+    public EmulatedTemperatureReader() {
+        try {
+            sensors = findSensors();
+        } catch (IOException e) {
+            sensors = null;
+            log.warn("No Sensor device reading detected");
+        }
+    }
+
+    private Map<String, Sensor> initTemperatureMap() {
+        Map<String, Sensor> temperatureMap = new HashMap<>();
+
+        //upper sensor
+        temperatureMap.put(upperSensorId, new Sensor(upperSensorId, upperSensorOffset, 32));
+        //lower sensor
+        temperatureMap.put(lowerSensorId, new Sensor(lowerSensorId, lowerSensorOffset, 32));
+
+        return temperatureMap;
+    }
+
+    //@Scheduled(fixedRate = 60_000)
+    public void readTemperature() throws Exception {
+
+        if (temperatureMap == null) {
+            temperatureMap = initTemperatureMap();
+        }
+
+        if (sensors != null && !sensors.isEmpty()) {
+            for (Path sensor : sensors) {
+
+                double celsius = 0;
+
+                String sensorId = sensor.toString().split("/")[5].trim();
+                log.info("Temperature path: {} sensor_id:{} -> {} °C ({} °F)", sensor.toAbsolutePath(), sensorId, celsius, celsius * 9 / 5 + 32);
+                Sensor sensorObj = temperatureMap.get(sensorId);
+                //log.info(temperatureMap.keySet());
+                if (sensorObj != null) {
+                    sensorObj.temperature = celsius;
+                    log.info("Temperature {}: {} °C ({} °F)", sensorId, sensorObj.getTemperature(), sensorObj.getTemperature() * 9 / 5 + 32);
+                } else {
+                    log.error("Sensor Id {} not found int sensor temperature map.", sensorId);
+                }
+
+
+            }
+
+        } else {
+            log.warn("No Sensor device reading detected");
+        }
+
+        double temp1 = getRawTemperature(ChamberLocation.UPPER);
+        double temp2 = getRawTemperature(ChamberLocation.LOWER);
+        double tempAdj1 = getTemperature(ChamberLocation.UPPER);
+        double tempAdj2 = getTemperature(ChamberLocation.LOWER);
+        log.info("Temp Diff Raw:{} , Adjusted:{}", (temp1 - temp2), (tempAdj1 - tempAdj2));
+    }
+
+    private List<Path> findSensors() throws IOException {
+        List<Path> list = new ArrayList<>();
+        list.add(Path.of("0/1/2/3/4/28-000000232521"));
+        list.add(Path.of("0/1/2/3/4/28-000000227c74"));
+        return list;
+    }
+
+    public Double getTemperature(ChamberLocation sensorLocation) {
+        String sensorId = sensorLocation == ChamberLocation.UPPER ? upperSensorId : lowerSensorId;
+        return temperatureMap.get(sensorId).getTemperature();
+    }
+
+    public Double getRawTemperature(ChamberLocation sensorLocation) {
+        String sensorId = sensorLocation == ChamberLocation.UPPER ? upperSensorId : lowerSensorId;
+        return temperatureMap.get(sensorId).temperature;
+    }
+
+    private static class Sensor {
+        private final String sensorId;
+        private final double offset;
+        private double temperature;
+
+        public Sensor(String sensorId, double offset, double temperature) {
+            this.sensorId = sensorId;
+            this.offset = offset;
+            this.temperature = temperature;
+        }
+
+        double getTemperature() {
+            return temperature + offset;
+        }
+    }
+
+    /**
+     * sample method
+     *
+     @Scheduled(fixedDelay = 5000)
+     public void controlTemperature() {
+
+     double temperature = temperatureService
+     .getCurrentTemperature();
+
+     if (temperature >= 13.0 && !peltierService.isOn()) {
+     peltierService.turnOn();
+     }
+
+     if (temperature <= 11.0 && peltierService.isOn()) {
+     peltierService.turnOff();
+     }
+     }**/
+}
