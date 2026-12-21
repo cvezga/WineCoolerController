@@ -50,7 +50,7 @@ public class TemperatureReader {
         return temperatureMap;
     }
 
-    @Scheduled(fixedRate = 60_000)
+    //@Scheduled(fixedRate = 60_000)
     public void readTemperature() throws Exception {
 
         if (temperatureMap == null) {

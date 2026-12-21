@@ -1,8 +1,11 @@
 package com.cvezga.winecooler.controller;
 
-import com.cvezga.winecooler.dto.Chamber;
+import com.cvezga.winecooler.dto.ChamberState;
+import com.cvezga.winecooler.enums.OnOffState;
 import com.cvezga.winecooler.service.ChamberService;
 import com.cvezga.winecooler.service.TemperatureReader;
+import com.cvezga.winecooler.service.WineCoolerService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -17,10 +20,18 @@ public class RestController {
 
     private final TemperatureReader temperatureReader;
     private final ChamberService chamberService;
+    private final ChamberState upperChamberState;
+    private final ChamberState lowerChamberState;
+    private final WineCoolerService winCoolerService;
 
-    public RestController(TemperatureReader temperatureReader, ChamberService chamberService) {
+    public RestController(TemperatureReader temperatureReader, ChamberService chamberService, WineCoolerService winCoolerService,
+                          @Qualifier("upperChamber") ChamberState upperChamber,
+                          @Qualifier("lowerChamber") ChamberState lowerChamber) {
         this.temperatureReader = temperatureReader;
         this.chamberService = chamberService;
+        this.upperChamberState = upperChamber;
+        this.lowerChamberState = lowerChamber;
+        this.winCoolerService = winCoolerService;
     }
 
     @GetMapping("/temperature")
@@ -35,17 +46,31 @@ public class RestController {
 
     @PutMapping("/{chamber}/light/on")
     public boolean turnLightOn(@PathVariable String chamber) {
-        Chamber.ChamberLocation chamberLocation = Chamber.ChamberLocation.valueOf(chamber);
+        ChamberState.ChamberLocation chamberLocation = ChamberState.ChamberLocation.valueOf(chamber);
 
         return chamberService.turnOnLight(chamberLocation);
     }
 
     @PutMapping("/{chamber}/light/off")
     public boolean turnLightOff(@PathVariable String chamber) {
-        Chamber.ChamberLocation chamberLocation = Chamber.ChamberLocation.valueOf(chamber);
+        ChamberState.ChamberLocation chamberLocation = ChamberState.ChamberLocation.valueOf(chamber);
 
         return chamberService.turnOffLight(chamberLocation);
     }
 
+    @GetMapping("/chambers")
+    public List<ChamberState> getChamberStates(){
+        List<ChamberState> chambers = new ArrayList<>();
+        chambers.add(upperChamberState);
+        chambers.add(lowerChamberState);
+        return chambers;
+    }
+
+    @PutMapping("/wincoller/{state}")
+    public String setWincollerState(@PathVariable("state") String state){
+        OnOffState newState = OnOffState.valueOf(state.toUpperCase());
+        this.winCoolerService.setState(newState);
+        return "ok";
+    }
 
 }

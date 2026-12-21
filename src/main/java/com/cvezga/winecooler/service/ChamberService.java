@@ -1,8 +1,8 @@
 package com.cvezga.winecooler.service;
 
-import com.cvezga.winecooler.dto.Chamber;
-import com.cvezga.winecooler.dto.Device;
-import com.cvezga.winecooler.enums.Status;
+import com.cvezga.winecooler.dto.ChamberState;
+import com.cvezga.winecooler.enums.OnOffState;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -29,87 +29,79 @@ public class ChamberService {
     @Value("${lower_chamber_relay.peltier:13}")
     private int lowerChamberRelayPeltier;
 
-    private final Chamber upperChamber;
-    private final Chamber lowerChamber;
+    private final ChamberState upperChamberState;
+    private final ChamberState lowerChamberState;
 
     private final GpioService gpioService;
 
-    public ChamberService(GpioService gpioService) {
+    public ChamberService(GpioService gpioService,
+                          @Qualifier("upperChamber") ChamberState upperChamber,
+                          @Qualifier("lowerChamber") ChamberState lowerChamber) {
         this.gpioService = gpioService;
-        this.upperChamber = new Chamber("Upper Chamber",
-                Status.OFF,
-                upperChamberRelayLight,
-                upperChamberRelayExternalFan,
-                upperChamberRelayInternalFan,
-                upperChamberRelayPeltier);
-        this.lowerChamber = new Chamber("Lower Chamber",
-                Status.OFF,
-                lowerChamberRelayLight,
-                lowerChamberRelayExternalFan,
-                lowerChamberRelayInternalFan,
-                lowerChamberRelayPeltier);
+        this.upperChamberState = upperChamber;
+        this.lowerChamberState = lowerChamber;
     }
 
 
-    public void checkTemperature(Chamber chamber) {
-        if (chamber.getStatus() == Status.ON) {
-            if (chamber.getTemperature() >= chamber.getMaxTemperature()) {
-                turnOnPeltier(chamber);
-            } else if (chamber.getTemperature()  <= chamber.getMinTemperature()) {
-                turnOffPeltier(chamber);
+    public void checkTemperature(ChamberState chamberState) {
+        if (chamberState.getStatus() == OnOffState.ON) {
+            if (chamberState.getTemperature() >= chamberState.getMaxTemperature()) {
+                turnOnPeltier(chamberState);
+            } else if (chamberState.getTemperature()  <= chamberState.getMinTemperature()) {
+                turnOffPeltier(chamberState);
             }
         }
     }
 
-    public boolean turnOnLight(Chamber.ChamberLocation chamberLocation) {
-        Chamber chamber = getChamber(chamberLocation);
-        int relay = chamber.getLightRelay();
+    public boolean turnOnLight(ChamberState.ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        int relay = chamberState.getLightRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOnLight(Chamber chamber) {
-        int relay = chamber.getLightRelay();
+    public boolean turnOnLight(ChamberState chamberState) {
+        int relay = chamberState.getLightRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffLight(Chamber.ChamberLocation chamberLocation) {
-        Chamber chamber = getChamber(chamberLocation);
-        int relay = chamber.getLightRelay();
+    public boolean turnOffLight(ChamberState.ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        int relay = chamberState.getLightRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOffLight(Chamber chamber) {
-        int relay = chamber.getLightRelay();
+    public boolean turnOffLight(ChamberState chamberState) {
+        int relay = chamberState.getLightRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOnExternalFan(Chamber chamber) {
-        int relay = chamber.getExternalFanRelay();
+    public boolean turnOnExternalFan(ChamberState chamberState) {
+        int relay = chamberState.getExternalFanRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffExternalFan(Chamber chamber) {
-        int relay = chamber.getExternalFanRelay();
+    public boolean turnOffExternalFan(ChamberState chamberState) {
+        int relay = chamberState.getExternalFanRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOnInternalFan(Chamber chamber) {
-        int relay = chamber.getInternalFanRelay();
+    public boolean turnOnInternalFan(ChamberState chamberState) {
+        int relay = chamberState.getInternalFanRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffInternalFan(Chamber chamber) {
-        int relay = chamber.getInternalFanRelay();
+    public boolean turnOffInternalFan(ChamberState chamberState) {
+        int relay = chamberState.getInternalFanRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOnPeltier(Chamber chamber) {
-        int relay = chamber.getPeltierRelay();
+    public boolean turnOnPeltier(ChamberState chamberState) {
+        int relay = chamberState.getPeltierRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffPeltier(Chamber chamber) {
-        int relay = chamber.getPeltierRelay();
+    public boolean turnOffPeltier(ChamberState chamberState) {
+        int relay = chamberState.getPeltierRelay();
         return turnOff(relay);
     }
 
@@ -122,12 +114,12 @@ public class ChamberService {
         return gpioService.turnOff(relay);
     }
 
-    private Chamber getChamber(Chamber.ChamberLocation chamberLocation) {
+    private ChamberState getChamber(ChamberState.ChamberLocation chamberLocation) {
         switch (chamberLocation) {
             case UPPER:
-                return upperChamber;
+                return upperChamberState;
             case LOWER:
-                return lowerChamber;
+                return lowerChamberState;
             default:
                 throw new RuntimeException("Chamber not supported: " + chamberLocation);
         }
