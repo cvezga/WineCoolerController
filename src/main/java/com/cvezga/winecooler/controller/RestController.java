@@ -66,8 +66,8 @@ public class RestController {
         return chambers;
     }
 
-    @PutMapping("/wincoller/{state}")
-    public String setWincollerState(@PathVariable("state") String state){
+    @PutMapping("/winecooler/{state}")
+    public String setWineCoolerState(@PathVariable("state") String state){
         OnOffState newState = OnOffState.valueOf(state.toUpperCase());
         this.winCoolerService.setState(newState);
         return "ok";
