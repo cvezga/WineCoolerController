@@ -46,19 +46,34 @@ public class RestController {
         return list;
     }
 
-    @PutMapping("/{chamber}/light/on")
+    @PutMapping("/chamber/{chamber}/light/on")
     public boolean turnLightOn(@PathVariable String chamber) {
         ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
 
         return chamberService.turnOnLight(chamberLocation);
     }
 
-    @PutMapping("/{chamber}/light/off")
+    @PutMapping("/chamber/{chamber}/light/off")
     public boolean turnLightOff(@PathVariable String chamber) {
         ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
 
         return chamberService.turnOffLight(chamberLocation);
+   }
+
+    @PutMapping("/chamber/{chamber}/state/on")
+    public boolean turnOnChamber(@PathVariable String chamber) {
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
+
+        return chamberService.turnOnChamber(chamberLocation);
     }
+
+    @PutMapping("/chamber/{chamber}/state/off")
+    public boolean turnOffChamber(@PathVariable String chamber) {
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
+
+        return chamberService.turnOffLight(chamberLocation);
+    }
+
 
     @GetMapping("/chambers")
     public List<ChamberState> getChamberStates() {

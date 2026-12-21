@@ -27,11 +27,8 @@ public class ScheduleService {
 
     @Scheduled(fixedRate = 250)
     public void checkChamberTemperature() {
-        //if (this.winCoolerService.getWinCoolerStatus() == OnOffState.ON) {
-            //Double upperTemp = temperatureReader.getTemperature("upper");
-            //Double lowerTemp = temperatureReader.getTemperature("lower");
-            winCoolerService.checkTemperature(ChamberLocation.UPPER);
-            winCoolerService.checkTemperature(ChamberLocation.LOWER);
-        //}
+        if (this.winCoolerService.getWinCoolerStatus() == OnOffState.ON) {
+            winCoolerService.checkTemperature();
+        }
     }
 }

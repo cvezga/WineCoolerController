@@ -36,16 +36,22 @@ public class WineCoolerService {
 
     private final ChamberState upperChamberState;
     private final ChamberState lowerChamberState;
+
+    private final ChamberService chamberService;
     private OnOffState winCoolerStatus;
 
     public WineCoolerService(
             TemperatureReader temperatureReader,
+            ChamberService chamberService,
             @Qualifier("upperChamber") ChamberState upperChamber,
             @Qualifier("lowerChamber") ChamberState lowerChamber) {
 
         this.temperatureReader = temperatureReader;
+        this.chamberService = chamberService;
 
-        this.winCoolerStatus = OnOffState.OFF;
+        this.winCoolerStatus = OnOffState.ON;
+        upperChamber.setStatus(OnOffState.ON);
+        lowerChamber.setStatus(OnOffState.ON);
 
         this.upperChamberState = upperChamber;
         this.lowerChamberState = lowerChamber;
@@ -136,9 +142,12 @@ public class WineCoolerService {
     }
 
 
-    public void checkTemperature(ChamberLocation chamberLocation) {
+    public void checkTemperature()
+    {
         try {
             this.temperatureReader.readTemperature();
+            checkChamberTemperature(ChamberLocation.UPPER);
+            checkChamberTemperature(ChamberLocation.LOWER);
 
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -146,15 +155,24 @@ public class WineCoolerService {
 
     }
 
-    private ChamberState getChamber(ChamberLocation chamberLocation) {
-        switch (chamberLocation) {
-            case UPPER:
-                return upperChamberState;
-            case LOWER:
-                return lowerChamberState;
-            default:
-                throw new RuntimeException("Chamber not supported: " + chamberLocation);
+    private void checkChamberTemperature(ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        if(chamberState.getStatus() == OnOffState.ON) {
+            Double temp = chamberState.getTemperature();
+            if (temp != null && temp > chamberState.getMaxTemperature()) {
+                this.chamberService.turnOnChamber(chamberLocation);
+            } else if (temp != null && temp < chamberState.getMinTemperature()) {
+                this.chamberService.turnOffChamber(chamberLocation);
+            }
         }
+    }
+
+    private ChamberState getChamber(ChamberLocation chamberLocation) {
+        return switch (chamberLocation) {
+            case UPPER -> upperChamberState;
+            case LOWER -> lowerChamberState;
+            default -> throw new RuntimeException("Chamber not supported: " + chamberLocation);
+        };
     }
 
     public void setState(OnOffState newState) {

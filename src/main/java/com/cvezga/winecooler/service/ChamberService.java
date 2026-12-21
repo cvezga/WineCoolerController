@@ -3,10 +3,13 @@ package com.cvezga.winecooler.service;
 import com.cvezga.winecooler.dto.ChamberState;
 import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class ChamberService {
 
@@ -48,7 +51,7 @@ public class ChamberService {
         if (chamberState.getStatus() == OnOffState.ON) {
             if (chamberState.getTemperature() >= chamberState.getMaxTemperature()) {
                 turnOnPeltier(chamberState);
-            } else if (chamberState.getTemperature()  <= chamberState.getMinTemperature()) {
+            } else if (chamberState.getTemperature() <= chamberState.getMinTemperature()) {
                 turnOffPeltier(chamberState);
             }
         }
@@ -57,23 +60,31 @@ public class ChamberService {
     public boolean turnOnLight(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         int relay = chamberState.getLightRelay();
-        return turnOn(relay);
+        boolean b = turnOn(relay);
+        chamberState.setLightStatus(OnOffState.ON);
+        return b;
     }
 
     public boolean turnOnLight(ChamberState chamberState) {
         int relay = chamberState.getLightRelay();
-        return turnOn(relay);
+        boolean b = turnOn(relay);
+        chamberState.setLightStatus(OnOffState.ON);
+        return b;
     }
 
     public boolean turnOffLight(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         int relay = chamberState.getLightRelay();
-        return turnOff(relay);
+        boolean b = turnOn(relay);
+        chamberState.setLightStatus(OnOffState.OFF);
+        return b;
     }
 
     public boolean turnOffLight(ChamberState chamberState) {
         int relay = chamberState.getLightRelay();
-        return turnOff(relay);
+        boolean b = turnOn(relay);
+        chamberState.setLightStatus(OnOffState.OFF);
+        return b;
     }
 
     public boolean turnOnExternalFan(ChamberState chamberState) {
@@ -123,6 +134,75 @@ public class ChamberService {
                 return lowerChamberState;
             default:
                 throw new RuntimeException("Chamber not supported: " + chamberLocation);
+        }
+    }
+
+    /**
+     * When chamber is turned on the following devices should turn on:
+     * - Internal Fan
+     * - External Fan
+     * - Peltier
+     *
+     * @param chamberLocation
+     * @return
+     */
+    public boolean turnOnChamber(ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        if (chamberState.getPeltierStatus() == OnOffState.OFF) {
+            int internalFanRelay = chamberState.getInternalFanRelay();
+            int externalFanRelay = chamberState.getExternalFanRelay();
+            int peltierRelay = chamberState.getPeltierRelay();
+            boolean b0 = this.gpioService.turnOn(internalFanRelay);
+            boolean b1 = this.gpioService.turnOn(externalFanRelay);
+            boolean b2 = this.gpioService.turnOn(peltierRelay);
+            chamberState.setInternalFanStatus(OnOffState.ON);
+            chamberState.setExternalFanStatus(OnOffState.ON);
+            chamberState.setPeltierStatus(OnOffState.ON);
+            return b0 && b1 && b2;
+        }
+        return false;
+    }
+
+    /**
+     * When chamber is turned off the following devices states should apply:
+     * - Internal Fan: Keep on
+     * - External Fan: Keep on for configured timeout
+     * - Peltier: turn off
+     *
+     * @param chamberLocation
+     * @return
+     */
+    public boolean turnOffChamber(ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        int peltierRelay = chamberState.getPeltierRelay();
+        chamberState.setPeltierTurnOffTimestamp(System.currentTimeMillis());
+
+        boolean b2 = this.gpioService.turnOff(peltierRelay);
+        chamberState.setInternalFanStatus(OnOffState.ON);
+        chamberState.setExternalFanStatus(OnOffState.ON);
+        chamberState.setPeltierStatus(OnOffState.OFF);
+
+
+        return b2;
+    }
+
+    @Scheduled(fixedRate = 250)
+    public void checkExternalFanTimeout() {
+        checkExternalFanTimeout(ChamberLocation.UPPER);
+        checkExternalFanTimeout(ChamberLocation.LOWER);
+    }
+
+    public void checkExternalFanTimeout(ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        Long peltierTurnOffTimestamp = chamberState.getPeltierTurnOffTimestamp();
+        if (peltierTurnOffTimestamp != null && chamberState.getPeltierStatus() == OnOffState.ON && System.currentTimeMillis() > peltierTurnOffTimestamp + chamberState.getPeltierTurnOffTimeout()) {
+            int peltierRelay = chamberState.getPeltierRelay();
+            if (this.gpioService.turnOff(peltierRelay)) {
+                chamberState.setExternalFanStatus(OnOffState.OFF);
+                log.info("External fan turned off for {}", chamberState.getName());
+            } else {
+                log.error("Error trying to turn off external fan for {}", chamberState.getName());
+            }
         }
     }
 

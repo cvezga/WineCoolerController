@@ -26,8 +26,6 @@ import java.util.Map;
 public class EmulatedGpioService implements GpioService {
 
 
-    private final Map<Integer, DigitalOutput> relays = new LinkedHashMap<>();
-
     // Logical relay status: true = ON, false = OFF
     private final Map<Integer, Boolean> relayStatus = new LinkedHashMap<>();
     private final ChamberState upperChamber;
@@ -42,32 +40,27 @@ public class EmulatedGpioService implements GpioService {
     @PostConstruct
     public void initialize() {
 
-        upperChamber.getRelayGpios();
 
-        int relayNumber=0;
         for (int gpioPin : upperChamber.getRelayGpios()) {
-            relayStatus.put(+relayNumber, false);
+            relayStatus.put(gpioPin, false);
         }
         for (int gpioPin : lowerChamber.getRelayGpios()) {
-            relayStatus.put(+relayNumber, false);
+            relayStatus.put(gpioPin, false);
         }
 
 
-        log.info("Initialized 8 GPIO relays");
+        log.info("Initialized {} GPIO relays", relayStatus.size());
     }
 
     public boolean turnOn(int relayNumber) {
-
-        getRelay(relayNumber).low();
-        Boolean put = relayStatus.put(relayNumber, true);
+        relayStatus.put(relayNumber, true);
         log.info("Relay " + relayNumber + " ON");
 
-        return put;
+        return relayStatus.get(relayNumber);
     }
 
     public boolean turnOff(int relayNumber) {
 
-        getRelay(relayNumber).high();
         Boolean put = relayStatus.put(relayNumber, false);
         log.info("Relay " + relayNumber + " OFF");
 
@@ -75,15 +68,14 @@ public class EmulatedGpioService implements GpioService {
     }
 
     public void turnAllOn() {
-        relays.keySet().forEach(this::turnOn);
+        //relays.keySet().forEach(this::turnOn);
     }
 
     public void turnAllOff() {
-        relays.keySet().forEach(this::turnOff);
+        //relays.keySet().forEach(this::turnOff);
     }
 
     public boolean getStatus(int relayNumber) {
-        getRelay(relayNumber);
         return relayStatus.get(relayNumber);
     }
 
@@ -91,18 +83,7 @@ public class EmulatedGpioService implements GpioService {
         return new LinkedHashMap<>(relayStatus);
     }
 
-    private DigitalOutput getRelay(int relayNumber) {
 
-        DigitalOutput relay = relays.get(relayNumber);
-
-        if (relay == null) {
-            throw new IllegalArgumentException(
-                    "Invalid relay number: " + relayNumber
-            );
-        }
-
-        return relay;
-    }
 
     @PreDestroy
     public void shutdown() {

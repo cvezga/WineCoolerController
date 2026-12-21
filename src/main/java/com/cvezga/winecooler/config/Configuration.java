@@ -19,6 +19,12 @@ public class Configuration {
     private int upperChamberRelayInternalFan;
     @Value("${upper_chamber_relay.peltier:13}")
     private int upperChamberRelayPeltier;
+    @Value("${peltier.turn_off.timeout.minutes:3}")
+    private int upperPeltierTurnOffTimeout;
+    @Value("${temp.temperature.hysteresis.turn_on:13}")
+    private Double upperTemperatureHysteresisTurnOn;
+    @Value("${temp.temperature.hysteresis.turn_off:11}")
+    private Double upperTemperatureHysteresisTurnOff;
 
     //Lower chamber
     @Value("${lower_chamber_relay.light:26}")
@@ -29,6 +35,14 @@ public class Configuration {
     private int lowerChamberRelayInternalFan;
     @Value("${lower_chamber_relay.peltier:13}")
     private int lowerChamberRelayPeltier;
+    @Value("${peltier.turn_off.timeout.minutes:3}")
+    private int lowerPeltierTurnOffTimeout;
+    @Value("${temp.temperature.hysteresis.turn_on:13}")
+    private Double lowerTemperatureHysteresisTurnOn;
+    @Value("${temp.temperature.hysteresis.turn_off:11}")
+    private Double lowerTemperatureHysteresisTurnOff;
+
+
 
 
     @Bean("upperChamber")
@@ -40,7 +54,10 @@ public class Configuration {
                 upperChamberRelayLight,
                 upperChamberRelayExternalFan,
                 upperChamberRelayInternalFan,
-                upperChamberRelayPeltier
+                upperChamberRelayPeltier,
+                upperTemperatureHysteresisTurnOff,
+                upperTemperatureHysteresisTurnOn,
+                upperPeltierTurnOffTimeout
         );
     }
 
@@ -53,7 +70,10 @@ public class Configuration {
                 lowerChamberRelayLight,
                 lowerChamberRelayExternalFan,
                 lowerChamberRelayInternalFan,
-                lowerChamberRelayPeltier
+                lowerChamberRelayPeltier,
+                lowerTemperatureHysteresisTurnOff,
+                lowerTemperatureHysteresisTurnOn,
+                lowerPeltierTurnOffTimeout
         );
     }
 }

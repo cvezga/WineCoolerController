@@ -1,8 +1,11 @@
 package com.cvezga.winecooler.service;
 
+import com.cvezga.winecooler.dto.ChamberState;
 import com.cvezga.winecooler.enums.ChamberLocation;
+import com.cvezga.winecooler.enums.OnOffState;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.logging.log4j.core.config.Scheduled;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -38,7 +41,17 @@ public class EmulatedTemperatureReader implements TemperatureReader {
 
     private Map<String, Sensor> temperatureMap;
 
-    public EmulatedTemperatureReader() {
+    private Double currentTemp = 26.0;
+    private Double tempDelta = 0.05;
+
+    private final ChamberState upperChamber;
+    private final ChamberState lowerChamber;
+
+    public EmulatedTemperatureReader(@Qualifier("upperChamber") ChamberState upperChamber,
+                                     @Qualifier("lowerChamber") ChamberState lowerChamber) {
+        this.upperChamber = upperChamber;
+        this.lowerChamber = lowerChamber;
+
         try {
             sensors = findSensors();
         } catch (IOException e) {
@@ -68,7 +81,15 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         if (sensors != null && !sensors.isEmpty()) {
             for (Path sensor : sensors) {
 
-                double celsius = 0;
+                if(this.lowerChamber.getPeltierStatus() == OnOffState.ON && this.currentTemp > 5){
+                    this.currentTemp -= this.tempDelta;
+                }else
+                if(this.lowerChamber.getPeltierStatus() == OnOffState.OFF && this.currentTemp < 36){
+                    this.currentTemp += this.tempDelta;
+                }
+
+                double celsius = this.currentTemp;
+
 
                 String sensorId = sensor.toString().split("/")[5].trim();
                 log.info("Temperature path: {} sensor_id:{} -> {} °C ({} °F)", sensor.toAbsolutePath(), sensorId, celsius, celsius * 9 / 5 + 32);
@@ -92,6 +113,8 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         double temp2 = getRawTemperature(ChamberLocation.LOWER);
         double tempAdj1 = getTemperature(ChamberLocation.UPPER);
         double tempAdj2 = getTemperature(ChamberLocation.LOWER);
+        this.upperChamber.setTemperature(tempAdj1);
+        this.lowerChamber.setTemperature(tempAdj2);
         log.info("Temp Diff Raw:{} , Adjusted:{}", (temp1 - temp2), (tempAdj1 - tempAdj2));
     }
 
@@ -128,21 +151,5 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         }
     }
 
-    /**
-     * sample method
-     *
-     @Scheduled(fixedDelay = 5000)
-     public void controlTemperature() {
 
-     double temperature = temperatureService
-     .getCurrentTemperature();
-
-     if (temperature >= 13.0 && !peltierService.isOn()) {
-     peltierService.turnOn();
-     }
-
-     if (temperature <= 11.0 && peltierService.isOn()) {
-     peltierService.turnOff();
-     }
-     }**/
 }
