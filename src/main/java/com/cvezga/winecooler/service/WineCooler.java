@@ -7,33 +7,33 @@ public interface WineCooler {
 
     Status getWinCoolerStatus();
 
-    Double getTemperature(ChamberService.CHAMBER chamber);
+    Double getTemperature(Chamber.ChamberLocation chamberLocation);
 
-    Status getChamberStatus(ChamberService.CHAMBER chamber);
+    Status getChamberStatus(Chamber.ChamberLocation chamberLocation);
 
-    boolean turnOnLight(ChamberService.CHAMBER chamber);
+    boolean turnOnLight(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOffLight(ChamberService.CHAMBER chamber);
+    boolean turnOffLight(Chamber.ChamberLocation  chamberLocation);
 
-    Status getLightStatus(ChamberService.CHAMBER chamber);
+    Status getLightStatus(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOnInternalFan(ChamberService.CHAMBER chamber);
+    boolean turnOnInternalFan(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOffInternalFan(ChamberService.CHAMBER chamber);
+    boolean turnOffInternalFan(Chamber.ChamberLocation  chamberLocation);
 
-    Status getInternalFantStatus(ChamberService.CHAMBER chamber);
+    Status getInternalFantStatus(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOnExternalFan(ChamberService.CHAMBER chamber);
+    boolean turnOnExternalFan(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOffExternalFan(ChamberService.CHAMBER chamber);
+    boolean turnOffExternalFan(Chamber.ChamberLocation  chamberLocation);
 
-    Status getExternalFantStatus(ChamberService.CHAMBER chamber);
+    Status getExternalFantStatus(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOnPeltier(ChamberService.CHAMBER chamber);
+    boolean turnOnPeltier(Chamber.ChamberLocation  chamberLocation);
 
-    boolean turnOffPeltier(ChamberService.CHAMBER chamber);
+    boolean turnOffPeltier(Chamber.ChamberLocation  chamberLocation);
 
-    Status getPeltierStatus(ChamberService.CHAMBER chamber);
+    Status getPeltierStatus(Chamber.ChamberLocation  chamberLocation);
 
-
+    void checkTemperature(Chamber.ChamberLocation  chamberLocation);
 }

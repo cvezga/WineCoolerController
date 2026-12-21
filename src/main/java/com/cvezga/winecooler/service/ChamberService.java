@@ -9,10 +9,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class ChamberService {
 
-    public enum CHAMBER {UPPER, LOWER}
-
-    ;
-
     //Upper chamber
     @Value("${upper_chamber_relay.light:26}")
     private int upperChamberRelayLight;
@@ -55,54 +51,65 @@ public class ChamberService {
     }
 
 
-    public void checkTemperature(CHAMBER chamberId, Double temperature) {
-        Chamber chamber = getChamber(chamberId);
+    public void checkTemperature(Chamber chamber) {
         if (chamber.getStatus() == Status.ON) {
-            if (temperature >= chamber.getMaxTemperature()) {
-                turnOnPeltier(chamberId);
-            } else if (temperature <= chamber.getMinTemperature()) {
-                turnOffPeltier(chamberId);
+            if (chamber.getTemperature() >= chamber.getMaxTemperature()) {
+                turnOnPeltier(chamber);
+            } else if (chamber.getTemperature()  <= chamber.getMinTemperature()) {
+                turnOffPeltier(chamber);
             }
         }
     }
 
-    public boolean turnOnLight(CHAMBER chamber) {
-        int relay = getChamber(chamber).getLightRelay();
+    public boolean turnOnLight(Chamber.ChamberLocation chamberLocation) {
+        Chamber chamber = getChamber(chamberLocation);
+        int relay = chamber.getLightRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffLight(CHAMBER chamber) {
-        int relay = getChamber(chamber).getLightRelay();
+    public boolean turnOnLight(Chamber chamber) {
+        int relay = chamber.getLightRelay();
+        return turnOn(relay);
+    }
+
+    public boolean turnOffLight(Chamber.ChamberLocation chamberLocation) {
+        Chamber chamber = getChamber(chamberLocation);
+        int relay = chamber.getLightRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOnExternalFan(CHAMBER chamber) {
-        int relay = getChamber(chamber).getExternalFanRelay();
-        return turnOn(relay);
-    }
-
-    public boolean turnOffExternalFan(CHAMBER chamber) {
-        int relay = getChamber(chamber).getExternalFanRelay();
+    public boolean turnOffLight(Chamber chamber) {
+        int relay = chamber.getLightRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOnInternalFan(CHAMBER chamber) {
-        int relay = getChamber(chamber).getInternalFanRelay();
+    public boolean turnOnExternalFan(Chamber chamber) {
+        int relay = chamber.getExternalFanRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffInternalFan(CHAMBER chamber) {
-        int relay = getChamber(chamber).getInternalFanRelay();
+    public boolean turnOffExternalFan(Chamber chamber) {
+        int relay = chamber.getExternalFanRelay();
         return turnOff(relay);
     }
 
-    public boolean turnOnPeltier(CHAMBER chamber) {
-        int relay = getChamber(chamber).getPeltierRelay();
+    public boolean turnOnInternalFan(Chamber chamber) {
+        int relay = chamber.getInternalFanRelay();
         return turnOn(relay);
     }
 
-    public boolean turnOffPeltier(CHAMBER chamber) {
-        int relay = getChamber(chamber).getPeltierRelay();
+    public boolean turnOffInternalFan(Chamber chamber) {
+        int relay = chamber.getInternalFanRelay();
+        return turnOff(relay);
+    }
+
+    public boolean turnOnPeltier(Chamber chamber) {
+        int relay = chamber.getPeltierRelay();
+        return turnOn(relay);
+    }
+
+    public boolean turnOffPeltier(Chamber chamber) {
+        int relay = chamber.getPeltierRelay();
         return turnOff(relay);
     }
 
@@ -115,14 +122,14 @@ public class ChamberService {
         return gpioService.turnOff(relay);
     }
 
-    private Chamber getChamber(CHAMBER chamber) {
-        switch (chamber) {
+    private Chamber getChamber(Chamber.ChamberLocation chamberLocation) {
+        switch (chamberLocation) {
             case UPPER:
                 return upperChamber;
             case LOWER:
                 return lowerChamber;
             default:
-                throw new RuntimeException("Chamber not supported: " + chamber);
+                throw new RuntimeException("Chamber not supported: " + chamberLocation);
         }
     }
 

@@ -28,11 +28,18 @@ public class EmulatorService implements WineCooler {
     @Value("${lower_chamber_relay.peltier:13}")
     private int lowerChamberRelayPeltier;
 
+    private final ChamberService chamberService;
+
     private Chamber upperChamber;
     private Chamber lowerChamber;
     private Status winCoolerStatus;
+    private int upperChamberTemperatureDelta;
+    private int lowerChamberTemperatureDelta;
 
-    public EmulatorService() {
+    private double temperatureDelta;
+
+    public EmulatorService(ChamberService chamberService) {
+        this.chamberService = chamberService;
 
         this.winCoolerStatus = Status.OFF;
 
@@ -50,6 +57,16 @@ public class EmulatorService implements WineCooler {
                 lowerChamberRelayPeltier
         );
 
+        init();
+
+    }
+
+    private void init() {
+        this.upperChamberTemperatureDelta = 0;
+        this.lowerChamberTemperatureDelta = 0;
+        this.upperChamber.setTemperature(26.0);
+        this.lowerChamber.setTemperature(26.0);
+        temperatureDelta = 0.01;
     }
 
     @Override
@@ -58,84 +75,122 @@ public class EmulatorService implements WineCooler {
     }
 
     @Override
-    public Double getTemperature(ChamberService.CHAMBER chamber) {
-        return getChamber(chamber).getTemperature();
+    public Double getTemperature(Chamber.ChamberLocation chamberLocation) {
+        return getChamber(chamberLocation).getTemperature();
     }
 
     @Override
-    public Status getChamberStatus(ChamberService.CHAMBER chamber) {
-        return getChamber(chamber).getStatus();
+    public Status getChamberStatus(Chamber.ChamberLocation chamberLocation) {
+        return getChamber(chamberLocation).getStatus();
     }
 
     @Override
-    public boolean turnOnLight(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setLightStatus(Status.ON);
+    public boolean turnOnLight(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setLightStatus(Status.ON);
         return true;
     }
 
     @Override
-    public boolean turnOffLight(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setLightStatus(Status.OFF);
+    public boolean turnOffLight(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setLightStatus(Status.OFF);
         return true;
     }
 
     @Override
-    public Status getLightStatus(ChamberService.CHAMBER chamber) {
-        return getChamber(chamber).getLightStatus();
+    public Status getLightStatus(Chamber.ChamberLocation chamberLocation) {
+        return getChamber(chamberLocation).getLightStatus();
     }
 
     @Override
-    public boolean turnOnInternalFan(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setInternalFanStatus(Status.ON);
+    public boolean turnOnInternalFan(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setInternalFanStatus(Status.ON);
         return true;
     }
 
     @Override
-    public boolean turnOffInternalFan(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setInternalFanStatus(Status.OFF);
+    public boolean turnOffInternalFan(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setInternalFanStatus(Status.OFF);
         return true;
     }
 
     @Override
-    public Status getInternalFantStatus(ChamberService.CHAMBER chamber) {
-        return getChamber(chamber).getInternalFanStatus();
+    public Status getInternalFantStatus(Chamber.ChamberLocation chamberLocation) {
+        return getChamber(chamberLocation).getInternalFanStatus();
     }
 
     @Override
-    public boolean turnOnExternalFan(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setExternalFanStatus(Status.ON);
+    public boolean turnOnExternalFan(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setExternalFanStatus(Status.ON);
         return true;
     }
 
     @Override
-    public boolean turnOffExternalFan(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setExternalFanStatus(Status.OFF);
+    public boolean turnOffExternalFan(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setExternalFanStatus(Status.OFF);
         return true;
     }
 
     @Override
-    public Status getExternalFantStatus(ChamberService.CHAMBER chamber) {
-        return getChamber(chamber).getExternalFanStatus();
+    public Status getExternalFantStatus(Chamber.ChamberLocation chamberLocation) {
+        return getChamber(chamberLocation).getExternalFanStatus();
     }
 
     @Override
-    public boolean turnOnPeltier(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setPeltierStatus(Status.ON);
+    public boolean turnOnPeltier(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setPeltierStatus(Status.ON);
         return true;
     }
 
     @Override
-    public boolean turnOffPeltier(ChamberService.CHAMBER chamber) {
-        getChamber(chamber).setPeltierStatus(Status.OFF);
+    public boolean turnOffPeltier(Chamber.ChamberLocation chamberLocation) {
+        getChamber(chamberLocation).setPeltierStatus(Status.OFF);
         return true;
     }
 
     @Override
-    public Status getPeltierStatus(ChamberService.CHAMBER chamber) {
-        return getChamber(chamber).getPeltierStatus();
+    public Status getPeltierStatus(Chamber.ChamberLocation chamberLocation) {
+        return getChamber(chamberLocation).getPeltierStatus();
     }
 
-    private Chamber getChamber(ChamberService.CHAMBER chamber) {
+    @Override
+    public void checkTemperature(Chamber.ChamberLocation chamberLocation) {
+        Chamber chamber = getChamber(chamberLocation);
+        updateTemperature(chamber);
+        this.chamberService.checkTemperature(chamber);
+
+    }
+
+    private void updateTemperature(Chamber chamber) {
+        if (chamber.getStatus() == Status.ON) {
+            double temp = chamber.getTemperature();
+            switch (chamber.getChamberLocation()) {
+                case UPPER -> {
+                    if (upperChamberTemperatureDelta == 0 && chamber.getStatus() == Status.ON) {
+                        upperChamberTemperatureDelta = -1;
+                    } else {
+                        upperChamberTemperatureDelta = 1;
+                    }
+                    temp += temperatureDelta * upperChamberTemperatureDelta;
+
+                }
+                case LOWER -> {
+                    if (lowerChamberTemperatureDelta == 0 && chamber.getStatus() == Status.ON) {
+                        lowerChamberTemperatureDelta = -1;
+                    } else {
+                        lowerChamberTemperatureDelta = 1;
+                    }
+                    temp += temperatureDelta * lowerChamberTemperatureDelta;
+                }
+            }
+
+            if (temp > 0 && temp < 40) {
+                chamber.setTemperature(temp);
+            }
+
+        }
+    }
+
+    private Chamber getChamber(Chamber.ChamberLocation chamberLocation) {
         switch (chamber) {
             case UPPER:
                 return upperChamber;

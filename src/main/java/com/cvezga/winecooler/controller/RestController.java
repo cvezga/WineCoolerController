@@ -1,5 +1,6 @@
 package com.cvezga.winecooler.controller;
 
+import com.cvezga.winecooler.dto.Chamber;
 import com.cvezga.winecooler.service.ChamberService;
 import com.cvezga.winecooler.service.TemperatureReader;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,16 +35,16 @@ public class RestController {
 
     @PutMapping("/{chamber}/light/on")
     public boolean turnLightOn(@PathVariable String chamber) {
-        ChamberService.CHAMBER chb = ChamberService.CHAMBER.valueOf(chamber);
+        Chamber.ChamberLocation chamberLocation = Chamber.ChamberLocation.valueOf(chamber);
 
-        return chamberService.turnOnLight(chb);
+        return chamberService.turnOnLight(chamberLocation);
     }
 
     @PutMapping("/{chamber}/light/off")
     public boolean turnLightOff(@PathVariable String chamber) {
-        ChamberService.CHAMBER chb = ChamberService.CHAMBER.valueOf(chamber);
+        Chamber.ChamberLocation chamberLocation = Chamber.ChamberLocation.valueOf(chamber);
 
-        return chamberService.turnOffLight(chb);
+        return chamberService.turnOffLight(chamberLocation);
     }
 
 
