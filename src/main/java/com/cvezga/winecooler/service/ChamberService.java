@@ -2,6 +2,7 @@ package com.cvezga.winecooler.service;
 
 import com.cvezga.winecooler.dto.Chamber;
 import com.cvezga.winecooler.dto.Device;
+import com.cvezga.winecooler.enums.Status;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -40,13 +41,13 @@ public class ChamberService {
     public ChamberService(GpioService gpioService) {
         this.gpioService = gpioService;
         this.upperChamber = new Chamber("Upper Chamber",
-                Chamber.Status.OFF,
+                Status.OFF,
                 upperChamberRelayLight,
                 upperChamberRelayExternalFan,
                 upperChamberRelayInternalFan,
                 upperChamberRelayPeltier);
         this.lowerChamber = new Chamber("Lower Chamber",
-                Chamber.Status.OFF,
+                Status.OFF,
                 lowerChamberRelayLight,
                 lowerChamberRelayExternalFan,
                 lowerChamberRelayInternalFan,
@@ -56,7 +57,7 @@ public class ChamberService {
 
     public void checkTemperature(CHAMBER chamberId, Double temperature) {
         Chamber chamber = getChamber(chamberId);
-        if (chamber.getStatus() == Chamber.Status.ON) {
+        if (chamber.getStatus() == Status.ON) {
             if (temperature >= chamber.getMaxTemperature()) {
                 turnOnPeltier(chamberId);
             } else if (temperature <= chamber.getMinTemperature()) {

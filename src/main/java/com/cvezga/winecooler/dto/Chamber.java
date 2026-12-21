@@ -1,22 +1,13 @@
 package com.cvezga.winecooler.dto;
 
+import com.cvezga.winecooler.enums.Status;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Value;
 
 @Data
-@AllArgsConstructor
 public class Chamber {
 
-    public Double getMaxTemperature() {
-    }
-
-    public Double getMinTemperature() {
-    }
-
-    public enum Status {ON, OFF}
-
-    ;
 
     private String name;
     private Status status;
@@ -24,5 +15,24 @@ public class Chamber {
     private int externalFanRelay;
     private int internalFanRelay;
     private int peltierRelay;
+    private Status lightStatus;
+    private Status externalFanStatus;
+    private Status internalFanStatus;
+    private Status peltierStatus;
+    private Double temperature;
+
+    public Chamber(String name, Status status, int lightRelay, int externalFanRelay, int internalFanRelay, int peltierRelay) {
+        this.name = name;
+        this.status = status;
+        this.lightRelay = lightRelay;
+        this.externalFanRelay = externalFanRelay;
+        this.internalFanRelay = internalFanRelay;
+        this.peltierRelay = peltierRelay;
+        this.lightStatus = null;
+        this.externalFanStatus = null;
+        this.internalFanStatus = null;
+        this.peltierStatus = null;
+        this.temperature = null;
+    }
 
 }
