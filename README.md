@@ -14,6 +14,10 @@ The target cooler holds approximately eight bottles. The cooling design uses a P
 - Control the cooler fan(s), according to the control logic implemented by the application.
 - Use temperature hysteresis to avoid rapid ON/OFF switching around the target temperature.
 
+## Temperature history
+
+Temperature readings are stored in the embedded H2 database at `./data/temperature-history`, relative to the application working directory, and remain available after restarts. The chart page defaults to the previous day and supports local date/time ranges in `yyyy-MM-dd HH:mm` format with a minimum duration of one hour. Back up the `data` directory to preserve chart history.
+
 ## Hardware
 
 | Component | Purpose |

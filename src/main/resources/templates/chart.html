@@ -174,6 +174,36 @@
             color: #f2a49b;
         }
 
+        .range-controls {
+            display: flex;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin: 22px 0 8px;
+        }
+
+        .range-field {
+            display: grid;
+            gap: 6px;
+            color: #d7ddd7;
+            font-size: .88rem;
+        }
+
+        input {
+            min-height: 42px;
+            padding: 0 10px;
+            border: 1px solid #536057;
+            border-radius: 8px;
+            background: #171d19;
+            color: #f4f1e9;
+            font: inherit;
+        }
+
+        input:focus-visible {
+            outline: 3px solid #d3b779;
+            outline-offset: 2px;
+        }
+
         .chart-wrap {
             width: 100%;
             overflow: hidden;
@@ -245,8 +275,20 @@
                 <p class="muted" id="chart-range">Waiting for readings</p>
             </div>
             <p class="units">Degrees Celsius</p>
-        </div>
-        <div class="legend" aria-label="Chart series">
+            </div>
+            <form class="range-controls" id="range-form">
+                <label class="range-field" for="range-start">
+                    Start
+                    <input type="datetime-local" id="range-start" step="60" required>
+                </label>
+                <label class="range-field" for="range-end">
+                    End
+                    <input type="datetime-local" id="range-end" step="60" required>
+                </label>
+                <button type="submit" id="apply-range">Apply range</button>
+            </form>
+            <p class="muted">Choose local date and time (yyyy-MM-dd HH:mm, 24-hour); the shortest range is one hour.</p>
+            <div class="legend" aria-label="Chart series">
             <span class="legend-item"><span class="legend-mark upper" aria-hidden="true"></span>Upper chamber</span>
             <span class="legend-item"><span class="legend-mark lower" aria-hidden="true"></span>Lower chamber</span>
         </div>
@@ -264,6 +306,9 @@
     const statusMessage = document.getElementById('chart-status');
     const rangeMessage = document.getElementById('chart-range');
     const refreshButton = document.getElementById('refresh-chart');
+    const rangeForm = document.getElementById('range-form');
+    const rangeStartInput = document.getElementById('range-start');
+    const rangeEndInput = document.getElementById('range-end');
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const chartWidth = 900;
     const chartHeight = 390;
@@ -303,24 +348,51 @@
         }).format(time);
     }
 
-    function renderEmpty(message) {
+    function formatDateTime(time) {
+        const pad = value => String(value).padStart(2, '0');
+        return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`;
+    }
+
+    function toDateTimeInputValue(time) {
+        const pad = value => String(value).padStart(2, '0');
+        return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}T${pad(time.getHours())}:${pad(time.getMinutes())}`;
+    }
+
+    function selectedRange() {
+        if (!rangeStartInput.value || !rangeEndInput.value) {
+            throw new Error('Choose both a start and end date and time.');
+        }
+
+        const start = new Date(rangeStartInput.value);
+        const end = new Date(rangeEndInput.value);
+        if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+            throw new Error('Enter valid start and end dates and times.');
+        }
+        if (end.getTime() - start.getTime() < 60 * 60_000) {
+            throw new Error('The selected range must be at least one hour.');
+        }
+
+        return {start, end};
+    }
+
+    function renderEmpty(message, range) {
         svg.replaceChildren(svgElement('text', {
             x: chartWidth / 2,
             y: chartHeight / 2,
             'text-anchor': 'middle'
         }, message));
-        rangeMessage.textContent = 'No time range available';
+        rangeMessage.textContent = range ? `${formatDateTime(range.start)} – ${formatDateTime(range.end)}` : 'No time range available';
     }
 
-    function renderChart(history) {
+    function renderChart(history, range) {
         const readings = Object.fromEntries(series.map(item => [item.key, validEntries(history[item.key])]));
         const allReadings = series.flatMap(item => readings[item.key]).sort((a, b) => a.time - b.time);
         svg.replaceChildren();
         statusMessage.classList.remove('error');
 
         if (allReadings.length === 0) {
-            statusMessage.textContent = 'No temperature readings have been recorded yet.';
-            renderEmpty('No readings yet');
+            statusMessage.textContent = 'No temperature readings were recorded in the selected range.';
+            renderEmpty('No readings in range', range);
             return;
         }
 
@@ -329,11 +401,8 @@
             ? `Showing ${allReadings.length} readings across both chambers.`
             : `Showing available readings; no ${missingSeries.map(item => item.label.toLowerCase()).join(' or ')} samples yet.`;
 
-        const firstTime = allReadings[0].time.getTime();
-        const lastTime = allReadings[allReadings.length - 1].time.getTime();
-        const timePadding = firstTime === lastTime ? 30 * 60_000 : (lastTime - firstTime) * .04;
-        const minTime = firstTime - timePadding;
-        const maxTime = lastTime + timePadding;
+        const minTime = range.start.getTime();
+        const maxTime = range.end.getTime();
         const temperatures = allReadings.map(entry => entry.temperature);
         const minTemperature = Math.min(...temperatures);
         const maxTemperature = Math.max(...temperatures);
@@ -398,7 +467,7 @@
             });
         });
 
-        rangeMessage.textContent = `${formatLocalTime(allReadings[0].time)} – ${formatLocalTime(allReadings[allReadings.length - 1].time)}`;
+        rangeMessage.textContent = `${formatDateTime(range.start)} – ${formatDateTime(range.end)}`;
     }
 
     async function refreshChart() {
@@ -409,15 +478,22 @@
         loading = true;
         refreshButton.disabled = true;
         try {
-            const response = await fetch('/api/v1/chart', {headers: {'Accept': 'application/json'}});
+            const range = selectedRange();
+            const parameters = new URLSearchParams({
+                start: formatDateTime(range.start),
+                end: formatDateTime(range.end)
+            });
+            const response = await fetch(`/api/v1/chart?${parameters}`, {headers: {'Accept': 'application/json'}});
             if (!response.ok) {
                 throw new Error(`Request failed with status ${response.status}`);
             }
-            renderChart(await response.json());
+            renderChart(await response.json(), range);
         } catch (error) {
             svg.replaceChildren();
             statusMessage.classList.add('error');
-            statusMessage.textContent = 'Unable to load temperature history. Try refreshing the page.';
+            statusMessage.textContent = error.message === 'Request failed with status 400'
+                ? 'The selected date range is invalid. Check the start and end times.'
+                : error.message;
             renderEmpty('Chart unavailable');
             console.error('Failed to load temperature history:', error);
         } finally {
@@ -427,6 +503,18 @@
     }
 
     refreshButton.addEventListener('click', refreshChart);
+    rangeForm.addEventListener('submit', event => {
+        event.preventDefault();
+        refreshChart();
+    });
+    const rangeEnd = new Date();
+    if (rangeEnd.getSeconds() !== 0 || rangeEnd.getMilliseconds() !== 0) {
+        rangeEnd.setMinutes(rangeEnd.getMinutes() + 1);
+    }
+    rangeEnd.setSeconds(0, 0);
+    const rangeStart = new Date(rangeEnd.getTime() - 24 * 60 * 60_000);
+    rangeStartInput.value = toDateTimeInputValue(rangeStart);
+    rangeEndInput.value = toDateTimeInputValue(rangeEnd);
     refreshChart();
     setInterval(refreshChart, 30_000);
 </script>
