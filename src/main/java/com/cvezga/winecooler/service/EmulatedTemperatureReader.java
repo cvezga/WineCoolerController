@@ -28,6 +28,8 @@ import java.util.stream.Stream;
 )
 public class EmulatedTemperatureReader implements TemperatureReader {
 
+    private static final long CHART_INTERVAL = 5 * 60_000;
+
     @Value("${temp.upper.sensor.id:28-000000232521}")
     private String upperSensorId;
     @Value("${temp.upper.sensor.offset:0}")
@@ -46,11 +48,15 @@ public class EmulatedTemperatureReader implements TemperatureReader {
 
     private final ChamberState upperChamber;
     private final ChamberState lowerChamber;
+    private final ChartService chartService;
+    private Long lastChartTimestamp;
 
     public EmulatedTemperatureReader(@Qualifier("upperChamber") ChamberState upperChamber,
-                                     @Qualifier("lowerChamber") ChamberState lowerChamber) {
+                                     @Qualifier("lowerChamber") ChamberState lowerChamber,
+                                     ChartService chartService) {
         this.upperChamber = upperChamber;
         this.lowerChamber = lowerChamber;
+        this.chartService = chartService;
 
         try {
             sensors = findSensors();
@@ -119,6 +125,8 @@ public class EmulatedTemperatureReader implements TemperatureReader {
             log.warn("No Sensor device reading detected");
         }
 
+        recordTemperaturesIfDue();
+
         double temp1 = getRawTemperature(ChamberLocation.UPPER);
         double temp2 = getRawTemperature(ChamberLocation.LOWER);
         double tempAdj1 = getTemperature(ChamberLocation.UPPER);
@@ -126,6 +134,26 @@ public class EmulatedTemperatureReader implements TemperatureReader {
 //        this.upperChamber.setTemperature(tempAdj1);
 //        this.lowerChamber.setTemperature(tempAdj2);
         log.info("Temp Diff Raw:{} , Adjusted:{}", (temp1 - temp2), (tempAdj1 - tempAdj2));
+    }
+
+    private void recordTemperaturesIfDue() {
+        long now = System.currentTimeMillis();
+        if (lastChartTimestamp != null && now - lastChartTimestamp < CHART_INTERVAL) {
+            return;
+        }
+
+        boolean recorded = false;
+        if (upperChamber.getTemperature() != null) {
+            chartService.addTemperatureEntry(ChamberLocation.UPPER, upperChamber.getTemperature());
+            recorded = true;
+        }
+        if (lowerChamber.getTemperature() != null) {
+            chartService.addTemperatureEntry(ChamberLocation.LOWER, lowerChamber.getTemperature());
+            recorded = true;
+        }
+        if (recorded) {
+            lastChartTimestamp = now;
+        }
     }
 
     private ChamberState getChamber(Path sensor) {

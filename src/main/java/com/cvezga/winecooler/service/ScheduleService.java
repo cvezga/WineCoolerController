@@ -25,10 +25,12 @@ public class ScheduleService {
     }
 
 
-    @Scheduled(fixedRate = 250)
+    @Scheduled(fixedRate = 500)
     public void checkChamberTemperature() {
         if (this.winCoolerService.getWinCoolerStatus() == OnOffState.ON) {
             winCoolerService.checkTemperature();
+        } else if (this.winCoolerService.getWinCoolerStatus() == OnOffState.OFF) {
+            winCoolerService.turnOff();
         }
     }
 }

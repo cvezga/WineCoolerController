@@ -189,34 +189,35 @@ public class ChamberService {
     }
 
     @Scheduled(fixedRate = 250)
-    public void checkExternalFanTimeout() {
-        checkExternalFanTimeout(ChamberLocation.UPPER);
-        checkExternalFanTimeout(ChamberLocation.LOWER);
+    public void checkFanTimeout() {
+        checkFanTimeout(ChamberLocation.UPPER);
+        checkFanTimeout(ChamberLocation.LOWER);
     }
 
-    public void checkExternalFanTimeout(ChamberLocation chamberLocation) {
+    public void checkFanTimeout(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         Long peltierTurnOffTimestamp = chamberState.getPeltierTurnOffTimestamp();
-        if (peltierTurnOffTimestamp != null && chamberState.getPeltierStatus() == OnOffState.ON && System.currentTimeMillis() > peltierTurnOffTimestamp + chamberState.getPeltierTurnOffTimeout()) {
-            int peltierRelay = chamberState.getPeltierRelay();
-            if (this.gpioService.turnOff(peltierRelay)) {
-                chamberState.setExternalFanStatus(OnOffState.OFF);
-                log.info("External fan turned off for {}", chamberState.getName());
-            } else {
-                log.error("Error trying to turn off external fan for {}", chamberState.getName());
-            }
+        if (peltierTurnOffTimestamp != null && System.currentTimeMillis() > peltierTurnOffTimestamp + chamberState.getPeltierTurnOffTimeout()) {
+            this.gpioService.turnOff(chamberState.getPeltierRelay());
+            this.gpioService.turnOff(chamberState.getInternalFanRelay());
+            this.gpioService.turnOff(chamberState.getExternalFanRelay());
+            chamberState.setPeltierStatus(OnOffState.OFF);
+            chamberState.setInternalFanStatus(OnOffState.OFF);
+            chamberState.setExternalFanStatus(OnOffState.OFF);
+            chamberState.setPeltierTurnOffTimestamp(null);
+            log.info("External and internal fan turned off for {}", chamberState.getName());
         }
     }
 
     public boolean shutdownChamberTrue(ChamberLocation chamberLocation) {
-        turnOnChamber(chamberLocation);
+        turnOffChamber(chamberLocation);
         ChamberState chamberState = getChamber(chamberLocation);
         chamberState.setShutdown(true);
         return true;
     }
 
     public boolean shutdownChamberFalse(ChamberLocation chamberLocation) {
-        turnOffChamber(chamberLocation);
+        turnOnChamber(chamberLocation);
         ChamberState chamberState = getChamber(chamberLocation);
         chamberState.setShutdown(false);
         return false;

@@ -206,6 +206,15 @@
             border-bottom: none;
         }
 
+        .master-control {
+            margin-bottom: 12px;
+        }
+
+        #wine-cooler-feedback {
+            min-height: 1.3em;
+            margin: -8px 0 16px;
+        }
+
         .control-label {
             font-size: .9rem;
             font-weight: 600;
@@ -265,6 +274,17 @@
             outline-offset: 3px;
         }
 
+        .page-navigation {
+            margin: -20px 0 28px;
+        }
+
+        .page-navigation a {
+            color: #d3b779;
+            font-weight: 650;
+            text-decoration-thickness: 1px;
+            text-underline-offset: 4px;
+        }
+
         @media (max-width: 580px) {
             body {
                 padding: 36px 16px;
@@ -288,6 +308,17 @@
         <h1>Wine Cooler</h1>
         <p class="intro">Control the lights and temperature in each storage area.</p>
     </header>
+    <nav class="page-navigation" aria-label="Temperature history">
+        <a href="/chart">View temperature history</a>
+    </nav>
+    <div class="control-row master-control">
+        <span class="control-label">Wine cooler power</span>
+        <label class="toggle-slider">
+            <input type="checkbox" id="wine-cooler-switch" aria-label="Wine cooler power" disabled>
+            <span class="slider-track"></span>
+        </label>
+    </div>
+    <p id="wine-cooler-feedback" class="area-note" role="status" aria-live="polite"></p>
     <p id="light-feedback" class="area-note" role="status" aria-live="polite"></p>
     <p id="cooler-feedback" class="area-note" role="status" aria-live="polite"></p>
     <p id="temperature-feedback" class="area-note" role="status" aria-live="polite"></p>
@@ -407,10 +438,56 @@
     const coolerStates = new Map();
     const coolerFeedback = document.getElementById('cooler-feedback');
     let pendingCoolerRequests = 0;
+    const wineCoolerControl = document.getElementById('wine-cooler-switch');
+    const wineCoolerFeedback = document.getElementById('wine-cooler-feedback');
+    let wineCoolerState = null;
     const temperatureControls = Array.from(document.querySelectorAll('[data-temperature-chamber]'));
     const temperatureFeedback = document.getElementById('temperature-feedback');
     const pendingTemperatureRequests = new Set();
     let temperatureControlsReady = false;
+
+    wineCoolerControl.addEventListener('change', async () => {
+        const previousState = wineCoolerState;
+        const requestedState = wineCoolerControl.checked;
+        wineCoolerControl.disabled = true;
+        wineCoolerFeedback.textContent = '';
+
+        try {
+            const action = requestedState ? 'on' : 'off';
+            const response = await fetch('/api/v1/winecooler/' + action, {method: 'PUT'});
+            if (!response.ok || (await response.text()).trim() !== 'ok') {
+                throw new Error('Failed to turn ' + action + ' the wine cooler');
+            }
+            wineCoolerState = requestedState ? 'ON' : 'OFF';
+        } catch (error) {
+            wineCoolerControl.checked = previousState === 'ON';
+            wineCoolerFeedback.textContent = 'Unable to update wine cooler power.';
+            console.error('Failed to update wine cooler power:', error);
+        } finally {
+            wineCoolerControl.disabled = wineCoolerState === null;
+        }
+    });
+
+    async function initializeWineCoolerControl() {
+        try {
+            const response = await fetch('/api/v1/winecooler');
+            if (!response.ok) {
+                throw new Error('Failed to fetch wine cooler state');
+            }
+
+            const state = await response.json();
+            if (!['ON', 'OFF'].includes(state)) {
+                throw new Error('Invalid wine cooler state');
+            }
+
+            wineCoolerState = state;
+            wineCoolerControl.checked = state === 'ON';
+            wineCoolerControl.disabled = false;
+        } catch (error) {
+            wineCoolerFeedback.textContent = 'Unable to load wine cooler power state. The control is disabled.';
+            console.error('Failed to initialize wine cooler control:', error);
+        }
+    }
 
     function updateTemperatureControlDisabledState() {
         temperatureControls.forEach(control => {
@@ -595,7 +672,7 @@
     // Update every 5 seconds
     setInterval(updateTemperatures, 5000);
 
-    Promise.all([initializeLightControls(), initializeCoolerControls()]);
+    Promise.all([initializeLightControls(), initializeCoolerControls(), initializeWineCoolerControl()]);
 </script>
 </body>
 </html>

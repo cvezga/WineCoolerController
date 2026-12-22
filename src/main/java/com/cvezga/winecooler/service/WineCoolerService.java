@@ -40,14 +40,17 @@ public class WineCoolerService {
     private final ChamberService chamberService;
     private OnOffState winCoolerStatus;
 
+    private final GpioService gpioService;
+
     public WineCoolerService(
             TemperatureReader temperatureReader,
             ChamberService chamberService,
             @Qualifier("upperChamber") ChamberState upperChamber,
-            @Qualifier("lowerChamber") ChamberState lowerChamber) {
+            @Qualifier("lowerChamber") ChamberState lowerChamber, GpioService gpioService) {
 
         this.temperatureReader = temperatureReader;
         this.chamberService = chamberService;
+        this.gpioService = gpioService;
 
         this.winCoolerStatus = OnOffState.ON;
         upperChamber.setStatus(OnOffState.ON);
@@ -148,7 +151,6 @@ public class WineCoolerService {
             this.temperatureReader.readTemperature();
             checkChamberTemperature(ChamberLocation.UPPER);
             checkChamberTemperature(ChamberLocation.LOWER);
-
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -157,7 +159,7 @@ public class WineCoolerService {
 
     private void checkChamberTemperature(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
-        if(chamberState.getStatus() == OnOffState.ON) {
+        if(!chamberState.isShutdown()) {
             Double temp = chamberState.getTemperature();
             if (temp != null && temp > chamberState.getMaxTemperature()) {
                 this.chamberService.turnOnChamber(chamberLocation);
@@ -178,9 +180,13 @@ public class WineCoolerService {
     public void setState(OnOffState newState) {
         if (this.winCoolerStatus != newState) {
             this.winCoolerStatus = newState;
-            log.info("Wincoller state set to " + newState);
+            log.info("Winecooler state set to " + newState);
         } else {
-            log.info("Wincoller already " + newState);
+            log.info("Winecooler already " + newState);
         }
+    }
+
+    public void turnOff() {
+        gpioService.turnAllOff();
     }
 }

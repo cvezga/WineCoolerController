@@ -10,4 +10,9 @@ public class WebController {
     public String index() {
         return "index";
     }
+
+    @GetMapping("/chart")
+    public String chart() {
+        return "chart";
+    }
 }

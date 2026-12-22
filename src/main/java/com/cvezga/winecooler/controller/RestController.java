@@ -110,11 +110,17 @@ public class RestController {
         return chambers;
     }
 
+    @GetMapping("/winecooler")
+    public OnOffState getWineCoolerState() {
+        return this.winCoolerService.getWinCoolerStatus();
+    }
+
     @PutMapping("/winecooler/{state}")
     public String setWineCoolerState(@PathVariable("state") String state) {
         OnOffState newState = OnOffState.valueOf(state.toUpperCase());
         this.winCoolerService.setState(newState);
         return "ok";
     }
+
 
 }

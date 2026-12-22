@@ -13,7 +13,6 @@ import java.util.List;
 public class ChamberState {
 
 
-
     private String name;
     private ChamberLocation chamberLocation;
     private int lightRelay;
@@ -35,6 +34,7 @@ public class ChamberState {
     private Long peltierTurnOffTimestamp;
 
     private boolean shutdown = false;
+
     public ChamberState() {
     }
 
@@ -53,7 +53,7 @@ public class ChamberState {
         this.externalFanStatus = OnOffState.OFF;
         this.internalFanStatus = OnOffState.OFF;
         this.peltierStatus = OnOffState.OFF;
-        this.peltierTurnOffTimeout = (long)peltierTurnOffTimeout * 60_000;
+        this.peltierTurnOffTimeout = (long) peltierTurnOffTimeout * 60_000;
         this.temperatureDefault = temperatureDefault;
         this.minTemperature = minTemperature;
         this.maxTemperature = maxTemperature;
@@ -69,7 +69,4 @@ public class ChamberState {
         return list;
     }
 
-    public void setPeltierTurnOffTimestamp(long peltierTurnOffTimestamp) {
-        this.peltierTurnOffTimestamp = peltierTurnOffTimestamp;
-    }
 }
