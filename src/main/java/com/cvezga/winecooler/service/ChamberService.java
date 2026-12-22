@@ -42,13 +42,16 @@ public class ChamberService {
     private final ChamberState lowerChamberState;
 
     private final GpioService gpioService;
+    private final TemperatureSetpointStore setpointStore;
 
     public ChamberService(GpioService gpioService,
                           @Qualifier("upperChamber") ChamberState upperChamber,
-                          @Qualifier("lowerChamber") ChamberState lowerChamber) {
+                          @Qualifier("lowerChamber") ChamberState lowerChamber,
+                          TemperatureSetpointStore setpointStore) {
         this.gpioService = gpioService;
         this.upperChamberState = upperChamber;
         this.lowerChamberState = lowerChamber;
+        this.setpointStore = setpointStore;
     }
 
 
@@ -343,6 +346,7 @@ public class ChamberService {
         }
 
         double adjustment = newTemperatureDefault - temperatureDefault;
+        setpointStore.saveTemperatureDefault(chamberLocation, newTemperatureDefault);
         chamberState.setTemperatureDefault(newTemperatureDefault);
         chamberState.setMaxTemperature(chamberState.getMaxTemperature() + adjustment);
         chamberState.setMinTemperature(chamberState.getMinTemperature() + adjustment);
@@ -365,6 +369,7 @@ public class ChamberService {
         }
 
         double adjustment = newTemperatureDefault - temperatureDefault;
+        setpointStore.saveTemperatureDefault(chamberLocation, newTemperatureDefault);
         chamberState.setTemperatureDefault(newTemperatureDefault);
         chamberState.setMaxTemperature(chamberState.getMaxTemperature() + adjustment);
         chamberState.setMinTemperature(chamberState.getMinTemperature() + adjustment);

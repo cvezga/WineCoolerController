@@ -4,6 +4,7 @@ package com.cvezga.winecooler.config;
 import com.cvezga.winecooler.dto.ChamberState;
 import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
+import com.cvezga.winecooler.service.TemperatureSetpointStore;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 
@@ -54,42 +55,39 @@ public class Configuration {
      * @return initialized upper chamber state
      */
     @Bean("upperChamber")
-    public ChamberState upperChamber() {
-        return new ChamberState(
-                "Upper Chamber",
-                ChamberLocation.UPPER,
-                OnOffState.OFF,
-                upperChamberRelayLight,
-                upperChamberRelayExternalFan,
-                upperChamberRelayInternalFan,
-                upperChamberRelayPeltier,
-                upperTemperatureHysteresisTurnOff,
-                upperTemperatureHysteresisTurnOn,
-                upperTemperatureDefault,
-                upperPeltierTurnOffTimeout
-        );
+    public ChamberState upperChamber(TemperatureSetpointStore setpointStore) {
+        return createChamber("Upper Chamber", ChamberLocation.UPPER,
+                upperChamberRelayLight, upperChamberRelayExternalFan, upperChamberRelayInternalFan,
+                upperChamberRelayPeltier, upperTemperatureHysteresisTurnOff, upperTemperatureHysteresisTurnOn,
+                upperTemperatureDefault, upperPeltierTurnOffTimeout, setpointStore);
     }
 
-    /**
-     * Creates the lower chamber state using configured relay assignments, temperature
-     * thresholds, default target, and Peltier cooldown duration.
-     *
-     * @return initialized lower chamber state
-     */
     @Bean("lowerChamber")
-    public ChamberState lowerChamber() {
+    public ChamberState lowerChamber(TemperatureSetpointStore setpointStore) {
+        return createChamber("Lower Chamber", ChamberLocation.LOWER,
+                lowerChamberRelayLight, lowerChamberRelayExternalFan, lowerChamberRelayInternalFan,
+                lowerChamberRelayPeltier, lowerTemperatureHysteresisTurnOff, lowerTemperatureHysteresisTurnOn,
+                lowerTemperatureDefault, lowerPeltierTurnOffTimeout, setpointStore);
+    }
+
+    private ChamberState createChamber(String name, ChamberLocation chamberLocation,
+                                       int lightRelay, int externalFanRelay, int internalFanRelay, int peltierRelay,
+                                       Double hysteresisTurnOff, Double hysteresisTurnOn, Double configuredDefault,
+                                       int peltierTurnOffTimeout, TemperatureSetpointStore setpointStore) {
+        Double temperatureDefault = setpointStore.findTemperatureDefault(chamberLocation).orElse(configuredDefault);
+        double targetAdjustment = temperatureDefault - configuredDefault;
         return new ChamberState(
-                "Lower Chamber",
-                ChamberLocation.LOWER,
+                name,
+                chamberLocation,
                 OnOffState.OFF,
-                lowerChamberRelayLight,
-                lowerChamberRelayExternalFan,
-                lowerChamberRelayInternalFan,
-                lowerChamberRelayPeltier,
-                lowerTemperatureHysteresisTurnOff,
-                lowerTemperatureHysteresisTurnOn,
-                lowerTemperatureDefault,
-                lowerPeltierTurnOffTimeout
+                lightRelay,
+                externalFanRelay,
+                internalFanRelay,
+                peltierRelay,
+                hysteresisTurnOff + targetAdjustment,
+                hysteresisTurnOn + targetAdjustment,
+                temperatureDefault,
+                peltierTurnOffTimeout
         );
     }
 }
