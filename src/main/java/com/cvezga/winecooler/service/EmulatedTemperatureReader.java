@@ -68,6 +68,9 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         //lower sensor
         temperatureMap.put(lowerSensorId, new Sensor(lowerSensorId, lowerSensorOffset, 32));
 
+        this.upperChamber.setTemperature(32.0);
+        this.lowerChamber.setTemperature(32.0);
+
         return temperatureMap;
     }
 
@@ -81,23 +84,30 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         if (sensors != null && !sensors.isEmpty()) {
             for (Path sensor : sensors) {
 
-                if(this.lowerChamber.getPeltierStatus() == OnOffState.ON && this.currentTemp > 5){
-                    this.currentTemp -= this.tempDelta;
+                ChamberState chamberState = getChamber(sensor);
+                if(chamberState.getPeltierStatus() == OnOffState.ON && this.currentTemp > 0){
+                    Double temperature = chamberState.getTemperature();
+                    if(temperature !=null) {
+                        temperature -= this.tempDelta;
+                        chamberState.setTemperature(temperature);
+                    }
                 }else
-                if(this.lowerChamber.getPeltierStatus() == OnOffState.OFF && this.currentTemp < 36){
-                    this.currentTemp += this.tempDelta;
+                if(chamberState.getPeltierStatus() == OnOffState.OFF && this.currentTemp < 32
+                ){
+                    Double temperature = chamberState.getTemperature();
+                    if(temperature !=null) {
+                        temperature += this.tempDelta;
+                        chamberState.setTemperature(temperature);
+                    }
                 }
 
-                double celsius = this.currentTemp;
-
-
                 String sensorId = sensor.toString().split("/")[5].trim();
-                log.info("Temperature path: {} sensor_id:{} -> {} °C ({} °F)", sensor.toAbsolutePath(), sensorId, celsius, celsius * 9 / 5 + 32);
+                log.info("Temperature path: {} sensor_id:{} -> {} °C ({} °F)", sensor.toAbsolutePath(), sensorId, chamberState.getTemperature(), chamberState.getTemperature() * 9 / 5 + 32);
                 Sensor sensorObj = temperatureMap.get(sensorId);
                 //log.info(temperatureMap.keySet());
                 if (sensorObj != null) {
-                    sensorObj.temperature = celsius;
-                    log.info("Temperature {}: {} °C ({} °F)", sensorId, sensorObj.getTemperature(), sensorObj.getTemperature() * 9 / 5 + 32);
+                    sensorObj.temperature = chamberState.getTemperature();
+                    //log.info("Temperature {}: {} °C ({} °F)", sensorId, sensorObj.getTemperature(), sensorObj.getTemperature() * 9 / 5 + 32);
                 } else {
                     log.error("Sensor Id {} not found int sensor temperature map.", sensorId);
                 }
@@ -113,9 +123,17 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         double temp2 = getRawTemperature(ChamberLocation.LOWER);
         double tempAdj1 = getTemperature(ChamberLocation.UPPER);
         double tempAdj2 = getTemperature(ChamberLocation.LOWER);
-        this.upperChamber.setTemperature(tempAdj1);
-        this.lowerChamber.setTemperature(tempAdj2);
+//        this.upperChamber.setTemperature(tempAdj1);
+//        this.lowerChamber.setTemperature(tempAdj2);
         log.info("Temp Diff Raw:{} , Adjusted:{}", (temp1 - temp2), (tempAdj1 - tempAdj2));
+    }
+
+    private ChamberState getChamber(Path sensor) {
+        if(sensor.toString().contains(upperSensorId))
+            return this.upperChamber;
+        if(sensor.toString().contains(lowerSensorId))
+            return this.lowerChamber;
+        return null;
     }
 
     private List<Path> findSensors() throws IOException {
