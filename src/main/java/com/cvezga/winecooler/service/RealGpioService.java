@@ -23,7 +23,7 @@ import java.util.*;
 )
 public class RealGpioService implements GpioService {
 
-    Integer[] GPIO_PINS;
+    List<Integer> pins = new ArrayList<>();
     private Context pi4j;
 
     private final Map<Integer, DigitalOutput> relays = new LinkedHashMap<>();
@@ -36,16 +36,16 @@ public class RealGpioService implements GpioService {
                            @Qualifier("lowerChamber") ChamberState lowerChamber) {
 
 
-        List<Integer> pins = new ArrayList<>();
+
         pins.addAll(upperChamber.getRelayGpios());
         pins.addAll(lowerChamber.getRelayGpios());
 
-        Set<Integer> checkDupPins = new HashSet<>();
+        Set<Integer> checkDupPins = new HashSet<>(pins);
         if (checkDupPins.size() != pins.size()) {
             throw new RuntimeException("The are duplicated gpoi assigned!");
         }
 
-        GPIO_PINS = (Integer[]) pins.toArray();
+
 
     }
 
@@ -55,9 +55,7 @@ public class RealGpioService implements GpioService {
 
         pi4j = Pi4J.newAutoContext();
 
-        for (int i = 0; i < GPIO_PINS.length; i++) {
-
-            int gpioPin = GPIO_PINS[i];
+        for (int gpioPin : pins) {
 
             DigitalOutput output = pi4j.create(
                     DigitalOutput.newConfigBuilder(pi4j)
