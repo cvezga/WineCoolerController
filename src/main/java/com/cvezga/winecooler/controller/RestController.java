@@ -74,6 +74,33 @@ public class RestController {
         return chamberService.turnOffLight(chamberLocation);
     }
 
+    @PutMapping("/chamber/{chamber}/shutdown/on")
+    public boolean shutdownChamberTrue(@PathVariable String chamber) {
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
+
+        return chamberService.shutdownChamberTrue(chamberLocation);
+    }
+
+    @PutMapping("/chamber/{chamber}/shutdown/off")
+    public boolean shutdownChamberFalse(@PathVariable String chamber) {
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
+
+        return chamberService.shutdownChamberFalse(chamberLocation);
+    }
+
+    @PutMapping("/chamber/{chamber}/temperature/up")
+    public boolean chamberTemperatureUp(@PathVariable String chamber) {
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
+
+        return chamberService.chamberTemperatureUp(chamberLocation);
+    }
+
+    @PutMapping("/chamber/{chamber}/temperature/down")
+    public boolean chamberTemperatureDown(@PathVariable String chamber) {
+        ChamberLocation chamberLocation = ChamberLocation.valueOf(chamber);
+
+        return chamberService.chamberTemperatureDown(chamberLocation);
+    }
 
     @GetMapping("/chambers")
     public List<ChamberState> getChamberStates() {

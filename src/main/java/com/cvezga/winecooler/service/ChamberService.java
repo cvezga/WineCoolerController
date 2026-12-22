@@ -62,6 +62,7 @@ public class ChamberService {
         int relay = chamberState.getLightRelay();
         boolean b = turnOn(relay);
         chamberState.setLightStatus(OnOffState.ON);
+        gpioService.turnOn(chamberState.getLightRelay());
         return b;
     }
 
@@ -77,6 +78,7 @@ public class ChamberService {
         int relay = chamberState.getLightRelay();
         boolean b = turnOn(relay);
         chamberState.setLightStatus(OnOffState.OFF);
+        gpioService.turnOff(chamberState.getLightRelay());
         return b;
     }
 
@@ -148,7 +150,7 @@ public class ChamberService {
      */
     public boolean turnOnChamber(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
-        if (chamberState.getPeltierStatus() == OnOffState.OFF) {
+        if (!chamberState.isShutdown()) {
             int internalFanRelay = chamberState.getInternalFanRelay();
             int externalFanRelay = chamberState.getExternalFanRelay();
             int peltierRelay = chamberState.getPeltierRelay();
@@ -206,4 +208,39 @@ public class ChamberService {
         }
     }
 
+    public boolean shutdownChamberTrue(ChamberLocation chamberLocation) {
+        turnOnChamber(chamberLocation);
+        ChamberState chamberState = getChamber(chamberLocation);
+        chamberState.setShutdown(true);
+        return true;
+    }
+
+    public boolean shutdownChamberFalse(ChamberLocation chamberLocation) {
+        turnOffChamber(chamberLocation);
+        ChamberState chamberState = getChamber(chamberLocation);
+        chamberState.setShutdown(false);
+        return false;
+    }
+
+    public boolean chamberTemperatureUp(ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        Double temperatureDefault = chamberState.getTemperatureDefault();
+        Double minTemperature = chamberState.getMinTemperature();
+        Double maxTemperature = chamberState.getMaxTemperature();
+        chamberState.setTemperatureDefault(temperatureDefault + 1);
+        chamberState.setMaxTemperature(maxTemperature + 1);
+        chamberState.setMinTemperature(minTemperature + 1);
+        return true;
+    }
+
+    public boolean chamberTemperatureDown(ChamberLocation chamberLocation) {
+        ChamberState chamberState = getChamber(chamberLocation);
+        Double temperatureDefault = chamberState.getTemperatureDefault();
+        Double minTemperature = chamberState.getMinTemperature();
+        Double maxTemperature = chamberState.getMaxTemperature();
+        chamberState.setTemperatureDefault(temperatureDefault - 1);
+        chamberState.setMaxTemperature(maxTemperature - 1);
+        chamberState.setMinTemperature(minTemperature - 1);
+        return true;
+    }
 }

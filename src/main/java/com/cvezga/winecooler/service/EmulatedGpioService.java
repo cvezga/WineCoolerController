@@ -13,8 +13,10 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -27,12 +29,13 @@ public class EmulatedGpioService implements GpioService {
 
 
     // Logical relay status: true = ON, false = OFF
+    private final Set<Integer> pinSet = new HashSet<>();
     private final Map<Integer, Boolean> relayStatus = new LinkedHashMap<>();
     private final ChamberState upperChamber;
     private final ChamberState lowerChamber;
 
     public EmulatedGpioService(@Qualifier("upperChamber") ChamberState upperChamber,
-                               @Qualifier("lowerChamber") ChamberState lowerChamber){
+                               @Qualifier("lowerChamber") ChamberState lowerChamber) {
         this.upperChamber = upperChamber;
         this.lowerChamber = lowerChamber;
     }
@@ -42,10 +45,20 @@ public class EmulatedGpioService implements GpioService {
 
 
         for (int gpioPin : upperChamber.getRelayGpios()) {
-            relayStatus.put(gpioPin, false);
+            if (!pinSet.contains(gpioPin)) {
+                relayStatus.put(gpioPin, false);
+                pinSet.add(gpioPin);
+            } else {
+                throw new RuntimeException("GPIO " + gpioPin + " already assigned!");
+            }
         }
         for (int gpioPin : lowerChamber.getRelayGpios()) {
-            relayStatus.put(gpioPin, false);
+            if (!pinSet.contains(gpioPin)) {
+                relayStatus.put(gpioPin, false);
+                pinSet.add(gpioPin);
+            } else {
+                throw new RuntimeException("GPIO " + gpioPin + " already assigned!");
+            }
         }
 
 
@@ -53,18 +66,20 @@ public class EmulatedGpioService implements GpioService {
     }
 
     public boolean turnOn(int relayNumber) {
-        relayStatus.put(relayNumber, true);
-        log.info("Relay " + relayNumber + " ON");
-
+        if (!relayStatus.get(relayNumber)) {
+            relayStatus.put(relayNumber, true);
+            log.info("Relay " + relayNumber + " ON");
+        }
         return relayStatus.get(relayNumber);
     }
 
     public boolean turnOff(int relayNumber) {
+        if (relayStatus.get(relayNumber)) {
+            Boolean put = relayStatus.put(relayNumber, false);
+            log.info("Relay " + relayNumber + " OFF");
+        }
 
-        Boolean put = relayStatus.put(relayNumber, false);
-        log.info("Relay " + relayNumber + " OFF");
-
-        return put;
+        return relayStatus.get(relayNumber);
     }
 
     public void turnAllOn() {
@@ -82,7 +97,6 @@ public class EmulatedGpioService implements GpioService {
     public Map<Integer, Boolean> getAllStatus() {
         return new LinkedHashMap<>(relayStatus);
     }
-
 
 
     @PreDestroy

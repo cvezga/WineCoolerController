@@ -50,6 +50,13 @@
             line-height: 1.6;
         }
 
+        #light-feedback,
+        #cooler-feedback,
+        #temperature-feedback {
+            min-height: 1.3em;
+            margin: -20px 0 20px;
+        }
+
         .areas {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -131,6 +138,24 @@
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
+        }
+
+        .temperature-control {
+            grid-column: 1 / -1;
+        }
+
+        .temperature-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .temperature-default {
+            min-width: 62px;
+            color: #c2a56c;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            white-space: nowrap;
         }
 
         button {
@@ -263,6 +288,9 @@
         <h1>Wine Cooler</h1>
         <p class="intro">Control the lights and temperature in each storage area.</p>
     </header>
+    <p id="light-feedback" class="area-note" role="status" aria-live="polite"></p>
+    <p id="cooler-feedback" class="area-note" role="status" aria-live="polite"></p>
+    <p id="temperature-feedback" class="area-note" role="status" aria-live="polite"></p>
 
     <div class="areas">
         <section class="area" aria-labelledby="upper-heading">
@@ -283,22 +311,23 @@
                 <div class="control-row">
                     <span class="control-label">Light</span>
                     <label class="toggle-slider">
-                        <input type="checkbox" onchange="window.location.reload()">
+                        <input type="checkbox" data-light-chamber="UPPER" aria-label="Upper chamber light" disabled>
                         <span class="slider-track"></span>
                     </label>
                 </div>
                 <div class="control-row">
                     <span class="control-label">Cooler</span>
                     <label class="toggle-slider">
-                        <input type="checkbox" onchange="window.location.reload()">
+                        <input type="checkbox" data-cooler-chamber="UPPER" aria-label="Upper chamber cooler" disabled>
                         <span class="slider-track"></span>
                     </label>
                 </div>
-                <div class="control-row">
+                <div class="control-row temperature-control">
                     <span class="control-label">Temperature</span>
-                    <div style="display:flex;gap:8px;">
-                        <button onclick="window.location.reload()">↑</button>
-                        <button onclick="window.location.reload()">↓</button>
+                    <div class="temperature-controls">
+                        <button type="button" data-temperature-chamber="UPPER" data-temperature-action="up" aria-label="Increase upper chamber default temperature" disabled>↑</button>
+                        <button type="button" data-temperature-chamber="UPPER" data-temperature-action="down" aria-label="Decrease upper chamber default temperature" disabled>↓</button>
+                        <output class="temperature-default" id="upper-default-temp" aria-label="Upper chamber default temperature">-- °C</output>
                     </div>
                 </div>
             </div>
@@ -323,22 +352,23 @@
                 <div class="control-row">
                     <span class="control-label">Light</span>
                     <label class="toggle-slider">
-                        <input type="checkbox" onchange="window.location.reload()">
+                        <input type="checkbox" data-light-chamber="LOWER" aria-label="Lower chamber light" disabled>
                         <span class="slider-track"></span>
                     </label>
                 </div>
                 <div class="control-row">
                     <span class="control-label">Cooler</span>
                     <label class="toggle-slider">
-                        <input type="checkbox" onchange="window.location.reload()">
+                        <input type="checkbox" data-cooler-chamber="LOWER" aria-label="Lower chamber cooler" disabled>
                         <span class="slider-track"></span>
                     </label>
                 </div>
-                <div class="control-row">
+                <div class="control-row temperature-control">
                     <span class="control-label">Temperature</span>
-                    <div style="display:flex;gap:8px;">
-                        <button onclick="window.location.reload()">↑</button>
-                        <button onclick="window.location.reload()">↓</button>
+                    <div class="temperature-controls">
+                        <button type="button" data-temperature-chamber="LOWER" data-temperature-action="up" aria-label="Increase lower chamber default temperature" disabled>↑</button>
+                        <button type="button" data-temperature-chamber="LOWER" data-temperature-action="down" aria-label="Decrease lower chamber default temperature" disabled>↓</button>
+                        <output class="temperature-default" id="lower-default-temp" aria-label="Lower chamber default temperature">-- °C</output>
                     </div>
                 </div>
             </div>
@@ -358,11 +388,214 @@
             .catch(error => console.error('Failed to fetch temperatures:', error));
     }
 
+    function setDefaultTemperature(chamber, temperature) {
+        const elementId = chamber === 'UPPER' ? 'upper-default-temp' : 'lower-default-temp';
+        document.getElementById(elementId).textContent = Number.isFinite(temperature) ? temperature + ' °C' : '-- °C';
+    }
+
+    function updateDefaultTemperatures(chambers) {
+        const temperatures = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.temperatureDefault]));
+        setDefaultTemperature('UPPER', temperatures.get('UPPER'));
+        setDefaultTemperature('LOWER', temperatures.get('LOWER'));
+    }
+
+    const lightControls = Array.from(document.querySelectorAll('[data-light-chamber]'));
+    const lightStates = new Map();
+    const lightFeedback = document.getElementById('light-feedback');
+    let pendingLightRequests = 0;
+    const coolerControls = Array.from(document.querySelectorAll('[data-cooler-chamber]'));
+    const coolerStates = new Map();
+    const coolerFeedback = document.getElementById('cooler-feedback');
+    let pendingCoolerRequests = 0;
+    const temperatureControls = Array.from(document.querySelectorAll('[data-temperature-chamber]'));
+    const temperatureFeedback = document.getElementById('temperature-feedback');
+    const pendingTemperatureRequests = new Set();
+    let temperatureControlsReady = false;
+
+    function updateTemperatureControlDisabledState() {
+        temperatureControls.forEach(control => {
+            control.disabled = !temperatureControlsReady || pendingTemperatureRequests.has(control.dataset.temperatureChamber);
+        });
+    }
+
+    temperatureControls.forEach(control => {
+        control.disabled = true;
+        control.addEventListener('click', async () => {
+            const chamber = control.dataset.temperatureChamber;
+            const action = control.dataset.temperatureAction;
+            let updateSucceeded = false;
+            pendingTemperatureRequests.add(chamber);
+            updateTemperatureControlDisabledState();
+            temperatureFeedback.textContent = '';
+
+            try {
+                const response = await fetch('/api/v1/chamber/' + chamber + '/temperature/' + action, {method: 'PUT'});
+                if (!response.ok || await response.json() !== true) {
+                    throw new Error('Failed to update the ' + chamber.toLowerCase() + ' chamber temperature');
+                }
+                updateSucceeded = true;
+
+                const stateResponse = await fetch('/api/v1/chambers');
+                if (!stateResponse.ok) {
+                    throw new Error('Failed to refresh chamber temperatures');
+                }
+                const chambers = await stateResponse.json();
+                if (!Array.isArray(chambers)) {
+                    throw new Error('Invalid chamber state response');
+                }
+                const chamberState = chambers.find(state => state.chamberLocation === chamber);
+                if (!chamberState) {
+                    throw new Error('Missing chamber state');
+                }
+
+                setDefaultTemperature(chamber, chamberState.temperatureDefault);
+            } catch (error) {
+                if (updateSucceeded) {
+                    setDefaultTemperature(chamber, null);
+                    temperatureFeedback.textContent = 'Unable to refresh the ' + chamber.toLowerCase() + ' chamber temperature.';
+                } else {
+                    temperatureFeedback.textContent = 'Unable to update the ' + chamber.toLowerCase() + ' chamber temperature.';
+                }
+                console.error('Failed to update chamber temperature:', error);
+            } finally {
+                pendingTemperatureRequests.delete(chamber);
+                updateTemperatureControlDisabledState();
+            }
+        });
+    });
+
+    lightControls.forEach(control => {
+        control.disabled = true;
+        control.addEventListener('change', async () => {
+            const chamber = control.dataset.lightChamber;
+            const previousState = lightStates.get(chamber);
+            const requestedState = control.checked;
+            pendingLightRequests++;
+            lightControls.forEach(lightControl => lightControl.disabled = true);
+            lightFeedback.textContent = '';
+
+            try {
+                const action = requestedState ? 'on' : 'off';
+                const response = await fetch('/api/v1/chamber/' + chamber + '/light/' + action, {method: 'PUT'});
+                if (!response.ok || await response.json() !== true) {
+                    throw new Error('Failed to turn ' + action + ' the ' + chamber.toLowerCase() + ' chamber light');
+                }
+                lightStates.set(chamber, requestedState);
+            } catch (error) {
+                control.checked = previousState;
+                lightFeedback.textContent = 'Unable to update the ' + chamber.toLowerCase() + ' chamber light.';
+                console.error('Failed to update chamber light:', error);
+            } finally {
+                pendingLightRequests--;
+                lightControls.forEach(lightControl => lightControl.disabled = pendingLightRequests > 0);
+            }
+        });
+    });
+
+    async function initializeLightControls() {
+        let defaultTemperaturesLoaded = false;
+        try {
+            const response = await fetch('/api/v1/chambers');
+            if (!response.ok) {
+                throw new Error('Failed to fetch chamber states');
+            }
+
+            const chambers = await response.json();
+            if (!Array.isArray(chambers)) {
+                throw new Error('Invalid chamber state response');
+            }
+
+            updateDefaultTemperatures(chambers);
+            defaultTemperaturesLoaded = true;
+
+            const states = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.lightStatus]));
+            if (lightControls.some(control => !['ON', 'OFF'].includes(states.get(control.dataset.lightChamber)))) {
+                throw new Error('Missing chamber light state');
+            }
+
+            lightControls.forEach(control => {
+                const isOn = states.get(control.dataset.lightChamber) === 'ON';
+                control.checked = isOn;
+                lightStates.set(control.dataset.lightChamber, isOn);
+                control.disabled = false;
+            });
+        } catch (error) {
+            lightFeedback.textContent = 'Unable to load light states. Light controls are disabled.';
+            console.error('Failed to initialize chamber lights:', error);
+            if (!defaultTemperaturesLoaded) {
+                temperatureFeedback.textContent = 'Unable to load default temperatures.';
+            }
+        } finally {
+            temperatureControlsReady = true;
+            updateTemperatureControlDisabledState();
+        }
+    }
+
+    coolerControls.forEach(control => {
+        control.disabled = true;
+        control.addEventListener('change', async () => {
+            const chamber = control.dataset.coolerChamber;
+            const previousState = coolerStates.get(chamber);
+            const requestedState = control.checked;
+            const requestedShutdown = !requestedState;
+            pendingCoolerRequests++;
+            coolerControls.forEach(coolerControl => coolerControl.disabled = true);
+            coolerFeedback.textContent = '';
+
+            try {
+                const action = requestedShutdown ? 'on' : 'off';
+                const response = await fetch('/api/v1/chamber/' + chamber + '/shutdown/' + action, {method: 'PUT'});
+                if (!response.ok || await response.json() !== requestedShutdown) {
+                    throw new Error('Failed to turn ' + action + ' the ' + chamber.toLowerCase() + ' chamber cooler');
+                }
+                coolerStates.set(chamber, requestedState);
+            } catch (error) {
+                control.checked = previousState;
+                coolerFeedback.textContent = 'Unable to update the ' + chamber.toLowerCase() + ' chamber cooler.';
+                console.error('Failed to update chamber cooler:', error);
+            } finally {
+                pendingCoolerRequests--;
+                coolerControls.forEach(coolerControl => coolerControl.disabled = pendingCoolerRequests > 0);
+            }
+        });
+    });
+
+    async function initializeCoolerControls() {
+        try {
+            const response = await fetch('/api/v1/chambers');
+            if (!response.ok) {
+                throw new Error('Failed to fetch chamber states');
+            }
+
+            const chambers = await response.json();
+            if (!Array.isArray(chambers)) {
+                throw new Error('Invalid chamber state response');
+            }
+
+            const states = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.shutdown]));
+            if (coolerControls.some(control => typeof states.get(control.dataset.coolerChamber) !== 'boolean')) {
+                throw new Error('Missing chamber shutdown state');
+            }
+
+            coolerControls.forEach(control => {
+                const isOn = !states.get(control.dataset.coolerChamber);
+                control.checked = isOn;
+                coolerStates.set(control.dataset.coolerChamber, isOn);
+                control.disabled = false;
+            });
+        } catch (error) {
+            coolerFeedback.textContent = 'Unable to load cooler states. Cooler controls are disabled.';
+            console.error('Failed to initialize chamber coolers:', error);
+        }
+    }
+
     // Initial fetch
     updateTemperatures();
 
     // Update every 5 seconds
     setInterval(updateTemperatures, 5000);
+
+    Promise.all([initializeLightControls(), initializeCoolerControls()]);
 </script>
 </body>
 </html>

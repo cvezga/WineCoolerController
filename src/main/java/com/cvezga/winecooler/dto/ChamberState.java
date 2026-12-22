@@ -27,18 +27,20 @@ public class ChamberState {
     private OnOffState internalFanStatus;
     private OnOffState peltierStatus;
     private Double temperature;
+    private Double temperatureDefault;
     private Double minTemperature;
     private Double maxTemperature;
 
     private Long peltierTurnOffTimeout;
     private Long peltierTurnOffTimestamp;
 
+    private boolean shutdown = false;
     public ChamberState() {
     }
 
     public ChamberState(String name, ChamberLocation chamberLocation, OnOffState status,
                         int lightRelay, int externalFanRelay, int internalFanRelay, int peltierRelay,
-                        Double minTemperature, Double maxTemperature,
+                        Double minTemperature, Double maxTemperature, Double temperatureDefault,
                         int peltierTurnOffTimeout) {
         this.name = name;
         this.chamberLocation = chamberLocation;
@@ -52,6 +54,7 @@ public class ChamberState {
         this.internalFanStatus = OnOffState.OFF;
         this.peltierStatus = OnOffState.OFF;
         this.peltierTurnOffTimeout = (long)peltierTurnOffTimeout * 60_000;
+        this.temperatureDefault = temperatureDefault;
         this.minTemperature = minTemperature;
         this.maxTemperature = maxTemperature;
         this.temperature = null;

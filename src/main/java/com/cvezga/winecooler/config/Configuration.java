@@ -41,8 +41,10 @@ public class Configuration {
     private Double lowerTemperatureHysteresisTurnOn;
     @Value("${temp.temperature.hysteresis.turn_off:11}")
     private Double lowerTemperatureHysteresisTurnOff;
-
-
+    @Value("${temp.temperature.default:12}")
+    private Double lowerTemperatureDefault;
+    @Value("${temp.temperature.default:12}")
+    private Double upperTemperatureDefault;
 
 
     @Bean("upperChamber")
@@ -57,6 +59,7 @@ public class Configuration {
                 upperChamberRelayPeltier,
                 upperTemperatureHysteresisTurnOff,
                 upperTemperatureHysteresisTurnOn,
+                upperTemperatureDefault,
                 upperPeltierTurnOffTimeout
         );
     }
@@ -73,6 +76,7 @@ public class Configuration {
                 lowerChamberRelayPeltier,
                 lowerTemperatureHysteresisTurnOff,
                 lowerTemperatureHysteresisTurnOn,
+                lowerTemperatureDefault,
                 lowerPeltierTurnOffTimeout
         );
     }
