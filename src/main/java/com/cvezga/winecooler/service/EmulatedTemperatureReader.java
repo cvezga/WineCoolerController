@@ -66,6 +66,11 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         }
     }
 
+    /**
+     * Creates the emulated sensor entries and initializes both chamber readings to 32 degrees.
+     *
+     * @return sensor states keyed by configured sensor identifier
+     */
     private Map<String, Sensor> initTemperatureMap() {
         Map<String, Sensor> temperatureMap = new HashMap<>();
 
@@ -81,6 +86,12 @@ public class EmulatedTemperatureReader implements TemperatureReader {
     }
 
     //@Scheduled(fixedRate = 60_000)
+    /**
+     * Advances simulated chamber temperatures according to Peltier state, updates the emulated
+     * sensor values, and records chart data no more often than once every five minutes.
+     *
+     * @throws Exception retained by the reader interface; this implementation does not read hardware
+     */
     public void readTemperature() throws Exception {
 
         if (temperatureMap == null) {
@@ -136,6 +147,9 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         log.info("Temp Diff Raw:{} , Adjusted:{}", (temp1 - temp2), (tempAdj1 - tempAdj2));
     }
 
+    /**
+     * Persists non-null chamber readings when the five-minute chart interval has elapsed.
+     */
     private void recordTemperaturesIfDue() {
         long now = System.currentTimeMillis();
         if (lastChartTimestamp != null && now - lastChartTimestamp < CHART_INTERVAL) {
@@ -156,6 +170,12 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         }
     }
 
+    /**
+     * Matches a simulated sensor path to its chamber using the configured sensor identifiers.
+     *
+     * @param sensor sensor path to resolve
+     * @return matching chamber, or {@code null} if the path matches neither configured sensor
+     */
     private ChamberState getChamber(Path sensor) {
         if(sensor.toString().contains(upperSensorId))
             return this.upperChamber;
@@ -164,6 +184,12 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         return null;
     }
 
+    /**
+     * Returns the two fixed pseudo-paths used by the emulated sensor loop.
+     *
+     * @return simulated upper and lower sensor paths
+     * @throws IOException declared for compatibility with sensor discovery in the real reader
+     */
     private List<Path> findSensors() throws IOException {
         List<Path> list = new ArrayList<>();
         list.add(Path.of("0/1/2/3/4/28-000000232521"));
@@ -171,11 +197,23 @@ public class EmulatedTemperatureReader implements TemperatureReader {
         return list;
     }
 
+    /**
+     * Returns the simulated sensor reading with its configured offset applied.
+     *
+     * @param sensorLocation chamber whose sensor is queried
+     * @return adjusted temperature in degrees Celsius
+     */
     public Double getTemperature(ChamberLocation sensorLocation) {
         String sensorId = sensorLocation == ChamberLocation.UPPER ? upperSensorId : lowerSensorId;
         return temperatureMap.get(sensorId).getTemperature();
     }
 
+    /**
+     * Returns the simulated sensor reading before its configured offset is applied.
+     *
+     * @param sensorLocation chamber whose sensor is queried
+     * @return raw temperature in degrees Celsius
+     */
     public Double getRawTemperature(ChamberLocation sensorLocation) {
         String sensorId = sensorLocation == ChamberLocation.UPPER ? upperSensorId : lowerSensorId;
         return temperatureMap.get(sensorId).temperature;
@@ -192,6 +230,11 @@ public class EmulatedTemperatureReader implements TemperatureReader {
             this.temperature = temperature;
         }
 
+        /**
+         * Applies the configured offset to the sensor's stored reading.
+         *
+         * @return adjusted temperature
+         */
         double getTemperature() {
             return temperature + offset;
         }

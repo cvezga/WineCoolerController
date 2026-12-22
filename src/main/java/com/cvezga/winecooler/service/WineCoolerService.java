@@ -67,84 +67,175 @@ public class WineCoolerService {
     }
 
 
+    /**
+     * Returns the current temperature stored for the selected chamber.
+     *
+     * @param chamberLocation chamber to inspect
+     * @return current chamber temperature, or {@code null} if no reading is available
+     */
     public Double getTemperature(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getTemperature();
     }
 
 
+    /**
+     * Returns the logical on/off status of the selected chamber.
+     *
+     * @param chamberLocation chamber to inspect
+     * @return chamber state
+     */
     public OnOffState getChamberStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getStatus();
     }
 
 
+    /**
+     * Marks the selected chamber's light state as on without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose light state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOnLight(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setLightStatus(OnOffState.ON);
         return true;
     }
 
 
+    /**
+     * Marks the selected chamber's light state as off without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose light state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOffLight(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setLightStatus(OnOffState.OFF);
         return true;
     }
 
 
+    /**
+     * Returns the selected chamber's logical light state.
+     *
+     * @param chamberLocation chamber to inspect
+     * @return light state
+     */
     public OnOffState getLightStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getLightStatus();
     }
 
 
+    /**
+     * Marks the selected chamber's internal fan state as on without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose fan state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOnInternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setInternalFanStatus(OnOffState.ON);
         return true;
     }
 
 
+    /**
+     * Marks the selected chamber's internal fan state as off without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose fan state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOffInternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setInternalFanStatus(OnOffState.OFF);
         return true;
     }
 
 
+    /**
+     * Returns the selected chamber's logical internal fan state.
+     *
+     * @param chamberLocation chamber to inspect
+     * @return internal fan state
+     */
     public OnOffState getInternalFantStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getInternalFanStatus();
     }
 
 
+    /**
+     * Marks the selected chamber's external fan state as on without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose fan state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOnExternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setExternalFanStatus(OnOffState.ON);
         return true;
     }
 
 
+    /**
+     * Marks the selected chamber's external fan state as off without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose fan state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOffExternalFan(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setExternalFanStatus(OnOffState.OFF);
         return true;
     }
 
 
+    /**
+     * Returns the selected chamber's logical external fan state.
+     *
+     * @param chamberLocation chamber to inspect
+     * @return external fan state
+     */
     public OnOffState getExternalFantStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getExternalFanStatus();
     }
 
 
+    /**
+     * Marks the selected chamber's Peltier state as on without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose Peltier state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOnPeltier(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setPeltierStatus(OnOffState.ON);
         return true;
     }
 
 
+    /**
+     * Marks the selected chamber's Peltier state as off without changing a GPIO relay.
+     *
+     * @param chamberLocation chamber whose Peltier state should be updated
+     * @return always {@code true}
+     */
     public boolean turnOffPeltier(ChamberLocation chamberLocation) {
         getChamber(chamberLocation).setPeltierStatus(OnOffState.OFF);
         return true;
     }
 
 
+    /**
+     * Returns the selected chamber's logical Peltier state.
+     *
+     * @param chamberLocation chamber to inspect
+     * @return Peltier state
+     */
     public OnOffState getPeltierStatus(ChamberLocation chamberLocation) {
         return getChamber(chamberLocation).getPeltierStatus();
     }
 
 
+    /**
+     * Reads both sensors and requests cooling when a non-null chamber reading is above its
+     * maximum or stops cooling when below its minimum, unless that chamber is shut down.
+     * Reader failures are wrapped in {@link RuntimeException}.
+     *
+     * @throws RuntimeException if the temperature reader fails
+     */
     public void checkTemperature()
     {
         try {
@@ -157,6 +248,11 @@ public class WineCoolerService {
 
     }
 
+    /**
+     * Applies the strict greater-than/less-than temperature bounds for one non-shutdown chamber.
+     *
+     * @param chamberLocation chamber whose temperature should be evaluated
+     */
     private void checkChamberTemperature(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         if(!chamberState.isShutdown()) {
@@ -169,6 +265,13 @@ public class WineCoolerService {
         }
     }
 
+    /**
+     * Resolves the state object for a configured chamber location.
+     *
+     * @param chamberLocation chamber location to resolve
+     * @return matching chamber state
+     * @throws RuntimeException if the location is unsupported
+     */
     private ChamberState getChamber(ChamberLocation chamberLocation) {
         return switch (chamberLocation) {
             case UPPER -> upperChamberState;
@@ -177,6 +280,11 @@ public class WineCoolerService {
         };
     }
 
+    /**
+     * Updates and logs the cooler's logical state; this does not itself switch GPIO outputs.
+     *
+     * @param newState state to record
+     */
     public void setState(OnOffState newState) {
         if (this.winCoolerStatus != newState) {
             this.winCoolerStatus = newState;
@@ -186,6 +294,9 @@ public class WineCoolerService {
         }
     }
 
+    /**
+     * Requests that the GPIO service turn off every configured output.
+     */
     public void turnOff() {
         gpioService.turnAllOff();
     }

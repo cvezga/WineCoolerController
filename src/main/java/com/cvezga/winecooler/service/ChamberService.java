@@ -33,6 +33,11 @@ public class ChamberService {
     @Value("${lower_chamber_relay.peltier:13}")
     private int lowerChamberRelayPeltier;
 
+    @Value("${temp.temperature.min:6}")
+    private Double temperatureMinimum;
+    @Value("${temp.temperature.max:19}")
+    private Double temperatureMaximum;
+
     private final ChamberState upperChamberState;
     private final ChamberState lowerChamberState;
 
@@ -47,6 +52,12 @@ public class ChamberService {
     }
 
 
+    /**
+     * Applies the chamber's configured hysteresis to its current temperature while it is on.
+     * The Peltier is enabled at or above the maximum and disabled at or below the minimum.
+     *
+     * @param chamberState chamber whose temperature and thresholds determine Peltier control
+     */
     public void checkTemperature(ChamberState chamberState) {
         if (chamberState.getStatus() == OnOffState.ON) {
             if (chamberState.getTemperature() >= chamberState.getMaxTemperature()) {
@@ -57,6 +68,12 @@ public class ChamberService {
         }
     }
 
+    /**
+     * Turns on the selected chamber's light relay and records its logical light state.
+     *
+     * @param chamberLocation chamber whose light should be activated
+     * @return the result of the relay activation
+     */
     public boolean turnOnLight(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         int relay = chamberState.getLightRelay();
@@ -66,6 +83,12 @@ public class ChamberService {
         return b;
     }
 
+    /**
+     * Turns on the supplied chamber's light relay and records its logical light state.
+     *
+     * @param chamberState chamber whose light should be activated
+     * @return the result of the relay activation
+     */
     public boolean turnOnLight(ChamberState chamberState) {
         int relay = chamberState.getLightRelay();
         boolean b = turnOn(relay);
@@ -73,6 +96,12 @@ public class ChamberService {
         return b;
     }
 
+    /**
+     * Requests the selected chamber's light to turn off and records its logical state as off.
+     *
+     * @param chamberLocation chamber whose light should be deactivated
+     * @return the result returned by the initial relay-on request
+     */
     public boolean turnOffLight(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         int relay = chamberState.getLightRelay();
@@ -82,6 +111,13 @@ public class ChamberService {
         return b;
     }
 
+    /**
+     * Records the supplied chamber's light as off; the current implementation calls the
+     * relay-on helper before updating the logical state.
+     *
+     * @param chamberState chamber whose logical light state is changed
+     * @return the result of the relay-on request
+     */
     public boolean turnOffLight(ChamberState chamberState) {
         int relay = chamberState.getLightRelay();
         boolean b = turnOn(relay);
@@ -89,31 +125,67 @@ public class ChamberService {
         return b;
     }
 
+    /**
+     * Activates the supplied chamber's external fan relay.
+     *
+     * @param chamberState chamber whose external fan should be activated
+     * @return the relay service result
+     */
     public boolean turnOnExternalFan(ChamberState chamberState) {
         int relay = chamberState.getExternalFanRelay();
         return turnOn(relay);
     }
 
+    /**
+     * Deactivates the supplied chamber's external fan relay.
+     *
+     * @param chamberState chamber whose external fan should be deactivated
+     * @return the relay service result
+     */
     public boolean turnOffExternalFan(ChamberState chamberState) {
         int relay = chamberState.getExternalFanRelay();
         return turnOff(relay);
     }
 
+    /**
+     * Activates the supplied chamber's internal fan relay.
+     *
+     * @param chamberState chamber whose internal fan should be activated
+     * @return the relay service result
+     */
     public boolean turnOnInternalFan(ChamberState chamberState) {
         int relay = chamberState.getInternalFanRelay();
         return turnOn(relay);
     }
 
+    /**
+     * Deactivates the supplied chamber's internal fan relay.
+     *
+     * @param chamberState chamber whose internal fan should be deactivated
+     * @return the relay service result
+     */
     public boolean turnOffInternalFan(ChamberState chamberState) {
         int relay = chamberState.getInternalFanRelay();
         return turnOff(relay);
     }
 
+    /**
+     * Activates the supplied chamber's Peltier relay.
+     *
+     * @param chamberState chamber whose Peltier should be activated
+     * @return the relay service result
+     */
     public boolean turnOnPeltier(ChamberState chamberState) {
         int relay = chamberState.getPeltierRelay();
         return turnOn(relay);
     }
 
+    /**
+     * Deactivates the supplied chamber's Peltier relay.
+     *
+     * @param chamberState chamber whose Peltier should be deactivated
+     * @return the relay service result
+     */
     public boolean turnOffPeltier(ChamberState chamberState) {
         int relay = chamberState.getPeltierRelay();
         return turnOff(relay);
@@ -128,6 +200,13 @@ public class ChamberService {
         return gpioService.turnOff(relay);
     }
 
+    /**
+     * Resolves a configured chamber state from its location.
+     *
+     * @param chamberLocation chamber location to resolve
+     * @return the matching chamber state
+     * @throws RuntimeException if the location is unsupported
+     */
     private ChamberState getChamber(ChamberLocation chamberLocation) {
         switch (chamberLocation) {
             case UPPER:
@@ -139,14 +218,20 @@ public class ChamberService {
         }
     }
 
+    public Double getTemperatureMinimum() {
+        return temperatureMinimum;
+    }
+
+    public Double getTemperatureMaximum() {
+        return temperatureMaximum;
+    }
+
     /**
-     * When chamber is turned on the following devices should turn on:
-     * - Internal Fan
-     * - External Fan
-     * - Peltier
+     * Turns on the chamber's internal fan, external fan, and Peltier unless it is shut down.
+     * Logical component states are set to on when activation is attempted.
      *
-     * @param chamberLocation
-     * @return
+     * @param chamberLocation chamber to activate
+     * @return {@code false} if the chamber is shut down; otherwise true only if all relays report on
      */
     public boolean turnOnChamber(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
@@ -166,13 +251,11 @@ public class ChamberService {
     }
 
     /**
-     * When chamber is turned off the following devices states should apply:
-     * - Internal Fan: Keep on
-     * - External Fan: Keep on for configured timeout
-     * - Peltier: turn off
+     * Turns off the chamber's Peltier, leaves both fans marked on, and starts the configured
+     * fan cooldown timer.
      *
-     * @param chamberLocation
-     * @return
+     * @param chamberLocation chamber to cool down
+     * @return the Peltier relay deactivation result
      */
     public boolean turnOffChamber(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
@@ -188,12 +271,21 @@ public class ChamberService {
         return b2;
     }
 
+    /**
+     * Checks both chambers and turns off their Peltier and fan relays once each cooldown expires.
+     */
     @Scheduled(fixedRate = 250)
     public void checkFanTimeout() {
         checkFanTimeout(ChamberLocation.UPPER);
         checkFanTimeout(ChamberLocation.LOWER);
     }
 
+    /**
+     * Turns off the selected chamber's Peltier and fans after its recorded cooldown has elapsed.
+     * The pending timestamp is cleared when the timeout is processed.
+     *
+     * @param chamberLocation chamber whose cooldown should be checked
+     */
     public void checkFanTimeout(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         Long peltierTurnOffTimestamp = chamberState.getPeltierTurnOffTimestamp();
@@ -209,6 +301,12 @@ public class ChamberService {
         }
     }
 
+    /**
+     * Starts the chamber's cooldown and marks it shut down so normal activation is prevented.
+     *
+     * @param chamberLocation chamber to shut down
+     * @return always {@code true} after the shutdown flag is set
+     */
     public boolean shutdownChamberTrue(ChamberLocation chamberLocation) {
         turnOffChamber(chamberLocation);
         ChamberState chamberState = getChamber(chamberLocation);
@@ -216,6 +314,12 @@ public class ChamberService {
         return true;
     }
 
+    /**
+     * Requests chamber activation and clears its shutdown flag.
+     *
+     * @param chamberLocation chamber to resume
+     * @return always {@code false} in the current implementation
+     */
     public boolean shutdownChamberFalse(ChamberLocation chamberLocation) {
         turnOnChamber(chamberLocation);
         ChamberState chamberState = getChamber(chamberLocation);
@@ -223,25 +327,47 @@ public class ChamberService {
         return false;
     }
 
-    public boolean chamberTemperatureUp(ChamberLocation chamberLocation) {
+    /**
+     * Raises the chamber's default target and both hysteresis thresholds by one degree,
+     * bounded by the configured global minimum and maximum.
+     *
+     * @param chamberLocation chamber whose target should be raised
+     * @return {@code true} if the target changed, otherwise {@code false} when no increase is possible
+     */
+    public synchronized boolean chamberTemperatureUp(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         Double temperatureDefault = chamberState.getTemperatureDefault();
-        Double minTemperature = chamberState.getMinTemperature();
-        Double maxTemperature = chamberState.getMaxTemperature();
-        chamberState.setTemperatureDefault(temperatureDefault + 1);
-        chamberState.setMaxTemperature(maxTemperature + 1);
-        chamberState.setMinTemperature(minTemperature + 1);
+        double newTemperatureDefault = Math.max(temperatureMinimum, Math.min(temperatureMaximum, temperatureDefault + 1));
+        if (newTemperatureDefault <= temperatureDefault) {
+            return false;
+        }
+
+        double adjustment = newTemperatureDefault - temperatureDefault;
+        chamberState.setTemperatureDefault(newTemperatureDefault);
+        chamberState.setMaxTemperature(chamberState.getMaxTemperature() + adjustment);
+        chamberState.setMinTemperature(chamberState.getMinTemperature() + adjustment);
         return true;
     }
 
-    public boolean chamberTemperatureDown(ChamberLocation chamberLocation) {
+    /**
+     * Lowers the chamber's default target and both hysteresis thresholds by one degree,
+     * bounded by the configured global minimum and maximum.
+     *
+     * @param chamberLocation chamber whose target should be lowered
+     * @return {@code true} if the target changed, otherwise {@code false} when no decrease is possible
+     */
+    public synchronized boolean chamberTemperatureDown(ChamberLocation chamberLocation) {
         ChamberState chamberState = getChamber(chamberLocation);
         Double temperatureDefault = chamberState.getTemperatureDefault();
-        Double minTemperature = chamberState.getMinTemperature();
-        Double maxTemperature = chamberState.getMaxTemperature();
-        chamberState.setTemperatureDefault(temperatureDefault - 1);
-        chamberState.setMaxTemperature(maxTemperature - 1);
-        chamberState.setMinTemperature(minTemperature - 1);
+        double newTemperatureDefault = Math.max(temperatureMinimum, Math.min(temperatureMaximum, temperatureDefault - 1));
+        if (newTemperatureDefault >= temperatureDefault) {
+            return false;
+        }
+
+        double adjustment = newTemperatureDefault - temperatureDefault;
+        chamberState.setTemperatureDefault(newTemperatureDefault);
+        chamberState.setMaxTemperature(chamberState.getMaxTemperature() + adjustment);
+        chamberState.setMinTemperature(chamberState.getMinTemperature() + adjustment);
         return true;
     }
 }

@@ -25,6 +25,13 @@ public class W1Service {
     private String w1File;
 
 
+    /**
+     * Reads each configured-prefix 1-Wire sensor's data file from the configured device directory.
+     * A failure reading an individual sensor is logged and rethrown as a runtime exception.
+     *
+     * @return sensor identifiers mapped to their raw file contents
+     * @throws IOException if the device directory cannot be listed
+     */
     public Map<String, String> readTemperature() throws IOException {
         Map<String, String> tempMap = new HashMap<>();
 

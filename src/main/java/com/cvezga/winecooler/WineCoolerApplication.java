@@ -8,6 +8,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class WineCoolerApplication {
 
+    /**
+     * Starts the Spring Boot application, including its scheduled control tasks.
+     *
+     * @param args command-line arguments forwarded to Spring Boot
+     */
     public static void main(String[] args) {
         SpringApplication.run(WineCoolerApplication.class, args);
     }

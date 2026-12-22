@@ -60,6 +60,11 @@ public class ChamberState {
         this.temperature = null;
     }
 
+    /**
+     * Returns the configured relay pin numbers used by this chamber.
+     *
+     * @return relay GPIO numbers in light, internal fan, external fan, and Peltier order
+     */
     public List<Integer> getRelayGpios() {
         List<Integer> list = new ArrayList<>();
         list.add(lightRelay);

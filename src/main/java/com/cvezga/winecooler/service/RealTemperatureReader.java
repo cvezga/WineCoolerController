@@ -62,6 +62,11 @@ public class RealTemperatureReader implements TemperatureReader {
         }
     }
 
+    /**
+     * Creates one zero-initialized sensor reading for each configured chamber sensor.
+     *
+     * @return sensor states keyed by configured sensor identifier
+     */
     private Map<String, Sensor> initTemperatureMap() {
         Map<String, Sensor> temperatureMap = new HashMap<>();
 
@@ -74,6 +79,13 @@ public class RealTemperatureReader implements TemperatureReader {
     }
 
     //@Scheduled(fixedRate = 60_000)
+    /**
+     * Reads discovered 1-Wire sensor files, accepts CRC-valid readings, updates chamber state,
+     * and records chart data at most once per five-minute interval.
+     * Unconfigured sensors are ignored and per-file I/O errors are logged.
+     *
+     * @throws Exception if a non-I/O error prevents the reading cycle from completing
+     */
     public void readTemperature() throws Exception {
 
         if (lastLogTimestamp == null) {
@@ -147,12 +159,20 @@ public class RealTemperatureReader implements TemperatureReader {
         double temp2 = getRawTemperature(ChamberLocation.LOWER);
         double tempAdj1 = getTemperature(ChamberLocation.UPPER);
         double tempAdj2 = getTemperature(ChamberLocation.LOWER);
+        this.upperChamber.setTemperature(temp1);
+        this.lowerChamber.setTemperature(temp2);
         if (System.currentTimeMillis() - lastLogTimestamp > LOG_INTERVAL) {
             log.info("Temp Diff Raw:{} , Adjusted:{}", (temp1 - temp2), (tempAdj1 - tempAdj2));
             lastLogTimestamp = System.currentTimeMillis();
         }
     }
 
+    /**
+     * Discovers 1-Wire devices with the standard {@code 28-} prefix under the system device path.
+     *
+     * @return discovered {@code w1_slave} files
+     * @throws IOException if the device directory cannot be listed
+     */
     private List<Path> findSensors() throws IOException {
         try (Stream<Path> paths = Files.list(
                 Path.of("/sys/bus/w1/devices"))) {
@@ -161,16 +181,34 @@ public class RealTemperatureReader implements TemperatureReader {
         }
     }
 
+    /**
+     * Returns the latest sensor reading with its configured offset applied.
+     *
+     * @param sensorLocation chamber whose sensor is queried
+     * @return adjusted temperature in degrees Celsius
+     */
     public Double getTemperature(ChamberLocation sensorLocation) {
         String sensorId = sensorLocation == ChamberLocation.UPPER ? upperSensorId : lowerSensorId;
         return temperatureMap.get(sensorId).getTemperature();
     }
 
+    /**
+     * Returns the latest sensor reading before its configured offset is applied.
+     *
+     * @param sensorLocation chamber whose sensor is queried
+     * @return raw temperature in degrees Celsius
+     */
     public Double getRawTemperature(ChamberLocation sensorLocation) {
         String sensorId = sensorLocation == ChamberLocation.UPPER ? upperSensorId : lowerSensorId;
         return temperatureMap.get(sensorId).temperature;
     }
 
+    /**
+     * Resolves a discovered sensor file to a chamber by its configured sensor identifier.
+     *
+     * @param sensor sensor file path to resolve
+     * @return matching chamber, or {@code null} if the sensor is not configured
+     */
     private ChamberState getChamber(Path sensor) {
         if (sensor.toString().contains(upperSensorId))
             return this.upperChamber;
@@ -190,6 +228,11 @@ public class RealTemperatureReader implements TemperatureReader {
             this.temperature = temperature;
         }
 
+        /**
+         * Applies the configured calibration offset to the stored raw reading.
+         *
+         * @return adjusted temperature
+         */
         double getTemperature() {
             return temperature + offset;
         }

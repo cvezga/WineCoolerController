@@ -31,6 +31,17 @@ public class ChartController {
         this.chartService = chartService;
     }
 
+    /**
+     * Returns temperature history for both chambers within the requested range.
+     * When neither bound is supplied, the range defaults to the previous day;
+     * otherwise both bounds must use {@code yyyy-MM-dd HH:mm} and span at least one hour.
+     *
+     * @param start inclusive range start, or {@code null} when no range is specified
+     * @param end inclusive range end, or {@code null} when no range is specified
+     * @return history entries keyed by {@code upper} and {@code lower}
+     * @throws ResponseStatusException if only one bound is provided, either bound is invalid,
+     *                                  or the range is reversed or shorter than one hour
+     */
     @GetMapping
     public Map<String, List<ChartEntry>> getTemperatureHistory(
             @RequestParam(required = false) String start,

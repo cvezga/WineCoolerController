@@ -17,6 +17,13 @@ public class RaspberryPiGpioApp {
     private static final int RELAY_GPIO = 17;
     private static final int BUTTON_GPIO = 22;
 
+    /**
+     * Runs a standalone Pi4J example that follows a physical button to switch a relay,
+     * then releases the GPIO context when interrupted.
+     *
+     * @param args unused command-line arguments
+     * @throws Exception if GPIO setup fails or the waiting thread is interrupted
+     */
     public static void main(String[] args) throws Exception {
         var pi4j = Pi4J.newAutoContext();
 

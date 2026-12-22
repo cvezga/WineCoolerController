@@ -25,6 +25,10 @@ public class ScheduleService {
     }
 
 
+    /**
+     * Runs the cooler control cycle every 500 ms while the cooler is on; while off, requests
+     * all GPIO outputs to turn off.
+     */
     @Scheduled(fixedRate = 500)
     public void checkChamberTemperature() {
         if (this.winCoolerService.getWinCoolerStatus() == OnOffState.ON) {

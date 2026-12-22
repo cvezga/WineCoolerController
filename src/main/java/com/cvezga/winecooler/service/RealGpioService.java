@@ -50,6 +50,9 @@ public class RealGpioService implements GpioService {
     }
 
 
+    /**
+     * Creates the Pi4J context and configures each assigned relay as an inactive output.
+     */
     @PostConstruct
     public void initialize() {
 
@@ -75,6 +78,13 @@ public class RealGpioService implements GpioService {
         log.info("Initialized 8 GPIO relays");
     }
 
+    /**
+     * Activates a configured relay using its active-low output and updates the logical state.
+     *
+     * @param relayNumber relay identifier
+     * @return resulting logical relay state
+     * @throws NullPointerException if the relay is not configured
+     */
     public boolean turnOn(int relayNumber) {
         if (!relayStatus.get(relayNumber)) {
             getRelay(relayNumber).low();
@@ -84,6 +94,13 @@ public class RealGpioService implements GpioService {
         return relayStatus.get(relayNumber);
     }
 
+    /**
+     * Deactivates a configured relay and updates the logical state.
+     *
+     * @param relayNumber relay identifier
+     * @return resulting logical relay state
+     * @throws NullPointerException if the relay is not configured
+     */
     public boolean turnOff(int relayNumber) {
         if (relayStatus.get(relayNumber)) {
             getRelay(relayNumber).high();
@@ -93,23 +110,48 @@ public class RealGpioService implements GpioService {
         return relayStatus.get(relayNumber);
     }
 
+    /**
+     * Activates every configured relay.
+     */
     public void turnAllOn() {
         relays.keySet().forEach(this::turnOn);
     }
 
+    /**
+     * Deactivates every configured relay.
+     */
     public void turnAllOff() {
         relays.keySet().forEach(this::turnOff);
     }
 
+    /**
+     * Returns the logical state of a configured relay.
+     *
+     * @param relayNumber relay identifier
+     * @return {@code true} when on, otherwise {@code false}
+     * @throws IllegalArgumentException if the relay is not configured
+     */
     public boolean getStatus(int relayNumber) {
         getRelay(relayNumber);
         return relayStatus.get(relayNumber);
     }
 
+    /**
+     * Returns a mutable snapshot of all logical relay states.
+     *
+     * @return a copy of the relay-state map
+     */
     public Map<Integer, Boolean> getAllStatus() {
         return new LinkedHashMap<>(relayStatus);
     }
 
+    /**
+     * Resolves the Pi4J output for a configured relay.
+     *
+     * @param relayNumber relay identifier
+     * @return configured Pi4J output
+     * @throws IllegalArgumentException if the relay is not configured
+     */
     private DigitalOutput getRelay(int relayNumber) {
 
         DigitalOutput relay = relays.get(relayNumber);
@@ -123,6 +165,9 @@ public class RealGpioService implements GpioService {
         return relay;
     }
 
+    /**
+     * Turns off all configured relays and shuts down the Pi4J context if it was initialized.
+     */
     @PreDestroy
     public void shutdown() {
 

@@ -47,6 +47,12 @@ public class Configuration {
     private Double upperTemperatureDefault;
 
 
+    /**
+     * Creates the upper chamber state using configured relay assignments, temperature
+     * thresholds, default target, and Peltier cooldown duration.
+     *
+     * @return initialized upper chamber state
+     */
     @Bean("upperChamber")
     public ChamberState upperChamber() {
         return new ChamberState(
@@ -64,6 +70,12 @@ public class Configuration {
         );
     }
 
+    /**
+     * Creates the lower chamber state using configured relay assignments, temperature
+     * thresholds, default target, and Peltier cooldown duration.
+     *
+     * @return initialized lower chamber state
+     */
     @Bean("lowerChamber")
     public ChamberState lowerChamber() {
         return new ChamberState(

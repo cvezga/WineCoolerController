@@ -40,6 +40,11 @@ public class EmulatedGpioService implements GpioService {
         this.lowerChamber = lowerChamber;
     }
 
+    /**
+     * Initializes every chamber relay as logically off and rejects duplicate GPIO assignments.
+     *
+     * @throws RuntimeException if a GPIO pin is assigned more than once
+     */
     @PostConstruct
     public void initialize() {
 
@@ -65,6 +70,12 @@ public class EmulatedGpioService implements GpioService {
         log.info("Initialized {} GPIO relays", relayStatus.size());
     }
 
+    /**
+     * Marks a configured relay as on in the emulated state map.
+     *
+     * @param relayNumber relay identifier
+     * @return resulting logical state; an unknown relay causes a {@link NullPointerException}
+     */
     public boolean turnOn(int relayNumber) {
         if (!relayStatus.get(relayNumber)) {
             relayStatus.put(relayNumber, true);
@@ -73,6 +84,12 @@ public class EmulatedGpioService implements GpioService {
         return relayStatus.get(relayNumber);
     }
 
+    /**
+     * Marks a configured relay as off in the emulated state map.
+     *
+     * @param relayNumber relay identifier
+     * @return resulting logical state; an unknown relay causes a {@link NullPointerException}
+     */
     public boolean turnOff(int relayNumber) {
         if (relayStatus.get(relayNumber)) {
             Boolean put = relayStatus.put(relayNumber, false);
@@ -82,23 +99,44 @@ public class EmulatedGpioService implements GpioService {
         return relayStatus.get(relayNumber);
     }
 
+    /**
+     * Does not change relay state; the all-on operation is currently unimplemented here.
+     */
     public void turnAllOn() {
         //relays.keySet().forEach(this::turnOn);
     }
 
+    /**
+     * Does not change relay state; the all-off operation is currently unimplemented here.
+     */
     public void turnAllOff() {
         //relays.keySet().forEach(this::turnOff);
     }
 
+    /**
+     * Reads the emulated state of one configured relay.
+     *
+     * @param relayNumber relay identifier
+     * @return {@code true} when on, otherwise {@code false}; an unknown relay causes a
+     *         {@link NullPointerException}
+     */
     public boolean getStatus(int relayNumber) {
         return relayStatus.get(relayNumber);
     }
 
+    /**
+     * Returns a mutable snapshot of the emulated relay states.
+     *
+     * @return a copy of the relay-state map
+     */
     public Map<Integer, Boolean> getAllStatus() {
         return new LinkedHashMap<>(relayStatus);
     }
 
 
+    /**
+     * Performs no cleanup because the emulated implementation owns no hardware resources.
+     */
     @PreDestroy
     public void shutdown() {
 
