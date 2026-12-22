@@ -7,3 +7,8 @@ CREATE TABLE IF NOT EXISTS temperature_history (
 
 CREATE INDEX IF NOT EXISTS idx_temperature_history_chamber_time
     ON temperature_history (chamber, recorded_at, id);
+
+CREATE TABLE IF NOT EXISTS chamber_temperature_setpoint (
+    chamber VARCHAR(16) PRIMARY KEY,
+    temperature DOUBLE PRECISION NOT NULL
+);

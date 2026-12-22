@@ -17,7 +17,7 @@ The hardware concept uses a Peltier module with fans for hot-side heat removal a
 
 ## Temperature history
 
-Readings are stored in the embedded H2 database at `./data/temperature-history`, relative to the application working directory, and remain available after restarts. The readers record chart data no more often than once every five minutes. The `/chart` page defaults to the previous day; custom ranges use local date/time in `yyyy-MM-dd HH:mm` format and must span at least one hour. Back up the `data` directory to preserve history.
+Readings and the upper/lower target temperatures selected in the dashboard are stored in the embedded H2 database at `./data/temperature-history`, relative to the application working directory, and remain available after restarts. When a chamber has no saved target, its target falls back to `temp.temperature.default` from `application.properties`. The readers record chart data no more often than once every five minutes. The `/chart` page defaults to the previous day; custom ranges use local date/time in `yyyy-MM-dd HH:mm` format and must span at least one hour. Back up the `data` directory to preserve history and saved targets.
 
 ## Hardware
 

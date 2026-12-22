@@ -5,27 +5,39 @@ import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.enums.OnOffState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChamberServiceTest {
 
+    private static final AtomicInteger DATABASE_COUNTER = new AtomicInteger();
+
     private ChamberService chamberService;
     private ChamberState upperChamber;
     private ChamberState lowerChamber;
+    private TemperatureSetpointStore setpointStore;
 
     @BeforeEach
     void setUp() {
         upperChamber = chamber(ChamberLocation.UPPER, 12.0);
         lowerChamber = chamber(ChamberLocation.LOWER, 12.0);
-        chamberService = new ChamberService(null, upperChamber, lowerChamber);
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(new DriverManagerDataSource(
+                "jdbc:h2:mem:chamber-service-test-" + DATABASE_COUNTER.incrementAndGet() + ";DB_CLOSE_DELAY=-1", "sa", ""));
+        jdbcTemplate.execute("CREATE TABLE chamber_temperature_setpoint (chamber VARCHAR(16) PRIMARY KEY, temperature DOUBLE PRECISION NOT NULL)");
+        setpointStore = new TemperatureSetpointStore(jdbcTemplate);
+        chamberService = new ChamberService(null, upperChamber, lowerChamber, setpointStore);
         ReflectionTestUtils.setField(chamberService, "temperatureMinimum", 6.0);
         ReflectionTestUtils.setField(chamberService, "temperatureMaximum", 19.0);
     }
@@ -89,6 +101,29 @@ class ChamberServiceTest {
         assertFalse(chamberService.chamberTemperatureDown(ChamberLocation.LOWER));
         assertEquals(18.0, upperChamber.getTemperatureDefault());
         assertEquals(8.0, lowerChamber.getTemperatureDefault());
+    }
+
+    @Test
+    void persistsOnlyTheAdjustedChamberSetpoint() {
+        assertTrue(chamberService.chamberTemperatureUp(ChamberLocation.UPPER));
+
+        assertEquals(13.0, setpointStore.findTemperatureDefault(ChamberLocation.UPPER).orElseThrow());
+        assertTrue(setpointStore.findTemperatureDefault(ChamberLocation.LOWER).isEmpty());
+    }
+
+    @Test
+    void leavesSetpointAndThresholdsUnchangedWhenPersistenceFails() {
+        ChamberService failingChamberService = new ChamberService(null, upperChamber, lowerChamber,
+                new TemperatureSetpointStore(new JdbcTemplate(new DriverManagerDataSource(
+                        "jdbc:h2:mem:chamber-service-failed-write-" + DATABASE_COUNTER.incrementAndGet(), "sa", ""))));
+        ReflectionTestUtils.setField(failingChamberService, "temperatureMinimum", 6.0);
+        ReflectionTestUtils.setField(failingChamberService, "temperatureMaximum", 19.0);
+
+        assertThrows(DataAccessException.class, () -> failingChamberService.chamberTemperatureUp(ChamberLocation.UPPER));
+
+        assertEquals(12.0, upperChamber.getTemperatureDefault());
+        assertEquals(11.0, upperChamber.getMinTemperature());
+        assertEquals(13.0, upperChamber.getMaxTemperature());
     }
 
     @Test

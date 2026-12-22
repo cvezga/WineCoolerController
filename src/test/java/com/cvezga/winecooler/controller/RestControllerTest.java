@@ -24,7 +24,7 @@ class RestControllerTest {
     @BeforeEach
     void setUp() {
         wineCoolerService = new WineCoolerService(null, null, new ChamberState(), new ChamberState(), null);
-        chamberService = new ChamberService(null, new ChamberState(), new ChamberState());
+        chamberService = new ChamberService(null, new ChamberState(), new ChamberState(), null);
         ReflectionTestUtils.setField(chamberService, "temperatureMinimum", 6.0);
         ReflectionTestUtils.setField(chamberService, "temperatureMaximum", 19.0);
         RestController controller = new RestController(null, chamberService, wineCoolerService, new ChamberState(), new ChamberState());
