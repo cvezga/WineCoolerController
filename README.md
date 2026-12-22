@@ -1,6 +1,6 @@
 # WineCoolerController
 
-![img.png](img.png)
+![docs/images/ui.png](docs/images/ui.png)
 
 WineCoolerController is a Spring Boot application for a two-chamber thermoelectric wine cooler. It supports emulated GPIO and temperature readings for development (the default), or real GPIO outputs and DS18B20 readings when configured for hardware. The project targets a Raspberry Pi, but verify the exact board, operating system, GPIO provider, wiring, and loads before deployment.
 
