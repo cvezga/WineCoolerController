@@ -1,24 +1,29 @@
 # WineCoolerController
 
-A Java-based controller for a small thermoelectric wine cooler. The application is intended to run on a **Raspberry Pi 3 Model B+**, read the cooler temperature from a **DS18B20 sensor**, and control the cooling hardware through GPIO-connected relay modules.
+![img.png](img.png)
 
-The target cooler holds approximately eight bottles. The cooling design uses a Peltier module (the **TEC1-12710** has been considered for this project) with fans to remove heat from the hot side and circulate air.
+WineCoolerController is a Spring Boot application for a two-chamber thermoelectric wine cooler. It supports emulated GPIO and temperature readings for development (the default), or real GPIO outputs and DS18B20 readings when configured for hardware. The project targets a Raspberry Pi, but verify the exact board, operating system, GPIO provider, wiring, and loads before deployment.
 
-> **Implementation note:** This README documents the project setup and intended hardware. Pin assignments, temperature thresholds, relay polarity, exact Java/GPIO library versions, and service paths must be filled in from the application's actual configuration and wiring before deployment.
+The hardware concept uses a Peltier module with fans for hot-side heat removal and chamber air circulation. A TEC1-12710 and a cooler for approximately eight bottles have been considered; these are design assumptions, not verified compatibility or safety ratings.
 
-## Features and goals
+> **Safety:** This application is not a safety controller. Do not rely on it as the sole protection against overheating, sensor failure, or electrical faults. Verify the complete circuit and independent protections before connecting a load.
 
-- Read temperature from a DS18B20 sensor.
-- Run the control application in Java on a Raspberry Pi 3B+.
-- Switch the Peltier cooling circuit through an appropriately rated relay or switching device.
-- Control the cooler fan(s), according to the control logic implemented by the application.
-- Use temperature hysteresis to avoid rapid ON/OFF switching around the target temperature.
+## Features
+
+- Separate upper and lower chamber state and temperature control.
+- Emulated GPIO and simulated temperature readings by default; optional real GPIO and 1-Wire sensor implementations.
+- Temperature history stored in an embedded H2 database and shown on a chart page.
+- A web dashboard and HTTP endpoints under `/api/v1`.
+
+## Temperature history
+
+Readings are stored in the embedded H2 database at `./data/temperature-history`, relative to the application working directory, and remain available after restarts. The readers record chart data no more often than once every five minutes. The `/chart` page defaults to the previous day; custom ranges use local date/time in `yyyy-MM-dd HH:mm` format and must span at least one hour. Back up the `data` directory to preserve history.
 
 ## Hardware
 
 | Component | Purpose |
 |---|---|
-| Raspberry Pi 3 Model B+ | Runs the Java application and controls GPIO outputs |
+| Intended target board | Raspberry Pi 3 Model B+; verify compatibility with the actual operating system and hardware |
 | DS18B20 temperature sensor | Measures the temperature inside the cooler |
 | Peltier module, e.g. TEC1-12710 | Provides thermoelectric cooling |
 | Heat sink and fan(s) | Remove heat from the Peltier hot side and move air |
@@ -41,19 +46,26 @@ A 12 V, 12.5 A (150 W) supply has been considered for the Peltier setup. Confirm
 
 | Item | Details |
 |---|---|
-| Language | Java |
-| Target device | Raspberry Pi 3 Model B+ |
-| Temperature sensor | DS18B20 via Linux 1-Wire |
-| GPIO | Raspberry Pi GPIO through the Java GPIO library used by the project (for example, Pi4J) |
-| Build | Maven, if configured in this repository |
+| Java | JDK 25 (`java.version` in `pom.xml`) |
+| Build | Maven Wrapper (`./mvnw`) |
+| Framework | Spring Boot 4.1.2 |
+| GPIO library | Pi4J 4.0.2 |
+| Real temperature input | DS18B20 via Linux 1-Wire |
 
-Use the Java version and dependency versions declared in the project (`pom.xml` or equivalent) as the source of truth.
+Build from the repository root and run the packaged application from the same directory if you want the database to remain under `./data`:
+
+```bash
+./mvnw clean package
+java -jar target/WineCoolerController-0.1.3-SNAPSHOT.jar
+```
+
+The default GPIO mode is `emulated`. To select real GPIO, pass `--winecooler.gpio.mode=real` when launching the JAR. Use real mode only after configuring and checking the hardware described below.
 
 ## Raspberry Pi configuration
 
 ### 1. Enable 1-Wire
 
-Enable the 1-Wire interface in Raspberry Pi OS using the system configuration mechanism available in that OS version, then reboot if necessary.
+Enable the 1-Wire interface in the installed Raspberry Pi OS using its supported system configuration mechanism, then reboot if necessary.
 
 Check that the kernel exposes the 1-Wire devices:
 
@@ -61,84 +73,73 @@ Check that the kernel exposes the 1-Wire devices:
 ls /sys/bus/w1/devices/
 ```
 
-A DS18B20 normally appears as a directory whose name starts with `28-`. Read its data with:
+A DS18B20 normally appears as a directory whose name starts with `28-`. The real reader discovers `28-*` devices under `/sys/bus/w1/devices` when the application starts and uses the two configured sensor IDs shown in the configuration table. Make sure both configured devices are present before starting the application; discovery is not continuously refreshed.
 
 ```bash
 cat /sys/bus/w1/devices/28-*/w1_slave
 ```
 
-The application should validate the sensor response and handle missing devices, CRC errors, and failed reads. Do not assume that every directory under `/sys/bus/w1/devices/` is a valid temperature sensor.
+The reader checks the DS18B20 CRC response and ignores sensors that do not match either configured ID. A failed or invalid read is logged, but it does not trigger a dedicated sensor-fault shutdown; see [Operational limitations](#operational-limitations).
 
 ### 2. Check GPIO access
 
-Confirm the GPIO library's installation requirements and permissions for the Linux user that will run the application.
+The real GPIO implementation uses Pi4J and BCM GPIO numbering. Confirm Pi4J's requirements and GPIO permissions for the Linux user that will run the application.
 
-Document the pin numbering convention used by the application:
+The relay assignments in `application.properties` are:
 
-- **BCM numbering** — GPIO numbers assigned by the Broadcom SoC.
-- **Physical numbering** — pin positions on the 40-pin Raspberry Pi header.
+| Chamber | Light | Internal fan | External fan | Peltier |
+|---|---:|---:|---:|---:|
+| Upper | BCM 6 | BCM 13 | BCM 19 | BCM 26 |
+| Lower | BCM 21 | BCM 20 | BCM 16 | BCM 12 |
 
-Do not mix the two conventions. Verify every configured pin against the actual wiring.
+The real GPIO implementation is active-low: a LOW output means logically on; HIGH is initialized and used as off. Verify the relay module's input polarity and the physical wiring for every output before connecting loads. Do not confuse BCM numbers with physical header pin numbers.
 
-### 3. Build
+## Current application settings
 
-If the project uses Maven, build it from the repository root:
+The following values come from `src/main/resources/application.properties`:
 
-```bash
-mvn clean package
-```
-
-The packaged JAR is normally created under `target/`. Use the filename generated by the project.
-
-### 4. Run
-
-For an executable JAR:
-
-```bash
-java -jar target/<application-jar>.jar
-```
-
-Replace `<application-jar>` with the actual JAR name. Add any application profile, configuration path, or JVM arguments required by the project.
-
-## Configuration to verify
-
-Keep hardware-specific values in application configuration where practical. Complete this table with the values used by the deployed system.
-
-| Setting | Description | Value |
+| Setting | Configured value | Behavior |
 |---|---|---|
-| Temperature sensor | DS18B20 address or device path | To be configured |
-| Target temperature | Desired temperature inside the cooler | To be configured |
-| Cooling ON threshold | Temperature at which cooling starts | To be configured |
-| Cooling OFF threshold | Temperature at which cooling stops | To be configured |
-| Temperature polling interval | How often the sensor is read | To be configured |
-| Peltier GPIO | GPIO output connected to the Peltier switching device | To be confirmed |
-| Fan GPIO | GPIO output connected to the fan switching device, if separate | To be confirmed |
-| GPIO numbering | BCM or physical pin numbering | To be confirmed |
-| Relay polarity | Active-high or active-low | To be confirmed |
+| GPIO mode | `emulated` | Change to `real` to select Pi4J GPIO. |
+| Upper sensor | `28-000000232521`, offset `0` °C | Real reader selects this configured sensor ID. |
+| Lower sensor | `28-000000227c74`, offset `+0.25` °C | Offset is exposed by the reader but is not applied to the chamber temperature used by control. |
+| Initial default target | `12` °C | The two chamber thresholds start at `11` °C off and `13` °C on. |
+| Adjustable target bounds | `6`–`19` °C | Bounds used by the temperature adjustment controls. |
+| Cooling evaluation | Every `500` ms | The active scheduled control loop reads temperatures and evaluates both chambers at this rate. |
+| Fan timeout check | Every `250` ms | Checks whether the configured fan cooldown has elapsed. |
+| Chart history interval | At most once every `5` minutes | Applies to real and emulated readers. |
 
-## Temperature control
+`temp.read_sensors.every_seconds=5` and `temp.evaluate_cooling_conditions.every_seconds=5` are present in the properties file but are not used by the active scheduled control loop. Do not treat them as the effective polling interval.
 
-A temperature dead band (hysteresis) helps prevent relay chatter when the measured temperature is close to the target. A typical control sequence is:
+## Web interface and endpoints
 
-1. Read the DS18B20 temperature.
-2. Validate the reading before using it.
-3. Turn cooling on when the temperature reaches the configured upper threshold.
-4. Keep cooling on until the temperature reaches the configured lower threshold.
-5. On a missing or invalid sensor reading, use the application's defined safe output state and log/report the problem.
+- Open `http://localhost:8080/` for the dashboard and `http://localhost:8080/chart` for the history chart.
+- `GET /api/v1/temperature` returns the upper and lower readings; `GET /api/v1/temperature/limits` returns the configured bounds.
+- Temperature-history data is available from `GET /api/v1/chart`. With no range parameters it returns the previous day. For a custom range, supply both `start` and `end` in `yyyy-MM-dd HH:mm` format; the range must be at least one hour.
+- Chamber and relay control endpoints are also exposed under `/api/v1`.
 
-The actual thresholds and fan/Peltier sequence must come from the implementation. The application should also account for relay polarity: a GPIO LOW signal does not necessarily mean that a relay is OFF.
+No authentication is configured by this project. Restrict access to the application and its control endpoints to trusted users and networks.
+
+## Temperature control and operational limitations
+
+The active control loop compares each chamber reading to its thresholds: it requests cooling above `13` °C and stops the Peltier below `11` °C at the defaults. The default target and limits can be adjusted through the application's controls; the configured sensor offsets are not currently applied to the chamber temperatures used for this control decision.
+
+When cooling is requested to stop, the fans are left on for a configured three-minute cooldown. However, the low-temperature check can request the stop repeatedly and reset the cooldown timestamp, so do not assume the fans will always stop after a fixed three-minute period.
+
+Missing sensors, CRC failures, or read errors do not cause a dedicated fail-safe state. A chamber may start with a zero reading if its sensor has not provided valid data, and a later failed read can leave a cached value in use. These conditions can affect the cooling decision; provide independent temperature monitoring and protection appropriate for the hardware.
 
 ## Running as a system service
 
-For unattended operation, the application can be launched by `systemd`. Before creating the service, confirm:
+No `systemd` unit is included in the repository. If you create one for unattended operation, set and verify:
 
 - The absolute path to the Java executable.
-- The absolute path to the packaged JAR.
-- The working directory and application configuration.
+- The absolute path to `target/WineCoolerController-0.1.3-SNAPSHOT.jar`.
+- The working directory; the H2 database path is relative to it.
+- The GPIO mode and any application configuration.
 - The Linux user/group and permissions required for GPIO access.
 - The desired restart policy and log handling.
 
-A service definition should use those actual values rather than assumed paths or usernames.
+Use the actual paths, user, and group for the target system rather than assumed values. Verify startup, shutdown, GPIO states, and database persistence with the intended service configuration before connecting the cooling load.
 
 ## Troubleshooting
 
@@ -149,11 +150,11 @@ A service definition should use those actual values rather than assumed paths or
 - Reboot if the interface was just enabled.
 - Run `ls /sys/bus/w1/devices/` again and look for a `28-...` device.
 
-### Temperature readings fail
+### Temperature readings are missing or unexpected
 
-- Inspect the sensor's `w1_slave` file.
-- Check the sensor status/CRC result and retry transient read errors.
-- Verify the sensor connections and power.
+- Confirm the configured sensor IDs match the devices present under `/sys/bus/w1/devices/`.
+- Inspect each sensor's `w1_slave` file and check wiring and power.
+- Restart the application after correcting sensor availability; the real reader discovers devices at startup.
 
 ### GPIO or relay does not behave as expected
 
@@ -168,18 +169,4 @@ A service definition should use those actual values rather than assumed paths or
 - Check heat-sink contact, fan operation, airflow, and power-supply ratings.
 - Do not operate the Peltier module without adequate hot-side cooling.
 
-## Project details to complete
-
-Before using this README as the final installation guide, add the project's exact:
-
-- Java version and GPIO library/dependency version.
-- Maven build command and generated JAR filename.
-- GPIO assignments, numbering convention, and relay polarity.
-- DS18B20 selection/configuration method.
-- Temperature target, hysteresis thresholds, and polling interval.
-- Peltier and fan control sequence.
-- Raspberry Pi OS version and `systemd` service configuration.
-
-## License
-
-Add the project's license and copyright information here.
+Before deployment, verify the relay assignments, active level, and independent fault protections against the actual circuit.

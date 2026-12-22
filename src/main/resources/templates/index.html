@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171b19">
+    <title>Wine Cooler Controller</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #111513;
+            color: #f4f1e9;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 56px 20px;
+            background: radial-gradient(ellipse at 50% -10%, #34382d 0, #191e1b 42%, #111513 78%);
+        }
+
+        main {
+            width: min(100%, 760px);
+            margin: 0 auto;
+        }
+
+        .eyebrow {
+            margin: 0 0 10px;
+            color: #c2a56c;
+            font-size: .75rem;
+            font-weight: 700;
+            letter-spacing: .17em;
+            text-transform: uppercase;
+        }
+
+        .version-banner {
+            display: inline-block;
+            margin: 0 0 14px;
+            padding: 5px 9px;
+            border: 1px solid #353d37;
+            border-radius: 999px;
+            background: rgba(27, 33, 29, .72);
+            color: #929b93;
+            font-size: .68rem;
+            letter-spacing: .04em;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2rem, 5vw, 3rem);
+            letter-spacing: -.045em;
+        }
+
+        .intro {
+            margin: 10px 0 32px;
+            color: #a9b0aa;
+            line-height: 1.6;
+        }
+
+        #light-feedback,
+        #cooler-feedback,
+        #temperature-feedback {
+            min-height: 1.3em;
+            margin: -20px 0 20px;
+        }
+
+        .areas {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .area {
+            padding: 24px;
+            border: 1px solid #353d37;
+            border-radius: 18px;
+            background: linear-gradient(145deg, rgba(39, 47, 41, .96), rgba(27, 33, 29, .96));
+            box-shadow: 0 18px 50px rgba(0, 0, 0, .2);
+        }
+
+        .area-heading {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .area-icon {
+            display: grid;
+            width: 40px;
+            height: 40px;
+            place-items: center;
+            border-radius: 12px;
+            background: #373b2c;
+            color: #d3b779;
+            font-size: 1.2rem;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 1.1rem;
+        }
+
+        .area-note {
+            margin: 4px 0 0;
+            color: #929b93;
+            font-size: .82rem;
+        }
+
+        .relay-table {
+            margin-left: auto;
+            border-collapse: collapse;
+            color: #dce2dc;
+            font-size: .7rem;
+            text-align: center;
+        }
+
+        .relay-table th,
+        .relay-table td {
+            min-width: 22px;
+            padding: 2px;
+        }
+
+        .relay-table thead tr:first-child th {
+            color: #c2a56c;
+            font-size: .68rem;
+            letter-spacing: .04em;
+        }
+
+        .relay-table thead tr:last-child th {
+            color: #a9b0aa;
+        }
+
+        .relay-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #59615a;
+            vertical-align: middle;
+        }
+
+        .relay-indicator[data-relay-status="on"] {
+            background: #00e640;
+            box-shadow: 0 0 8px rgba(0, 230, 64, .75);
+        }
+
+        .lcd-view {
+            position: relative;
+            margin: 16px 0;
+            padding: 20px;
+            background: url('LCD.png') center/cover no-repeat;
+            border-radius: 10px;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6);
+        }
+
+        .lcd-content {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            font-size: 1.4rem;
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(0, 255, 0, 0.6);
+        }
+
+        .lcd-temperature {
+            font-size: 2rem;
+            margin-bottom: 4px;
+        }
+
+        .lcd-status {
+            font-size: 0.9rem;
+            color: #00cc00;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .temperature-control {
+            grid-column: 1 / -1;
+        }
+
+        .temperature-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .temperature-default {
+            min-width: 62px;
+            color: #c2a56c;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        button {
+            min-height: 46px;
+            padding: 10px 12px;
+            border: 1px solid #465148;
+            border-radius: 10px;
+            background: #252d27;
+            color: #e9ece7;
+            font: inherit;
+            font-size: .9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .16s ease, border-color .16s ease, transform .16s ease;
+        }
+
+        button:hover {
+            border-color: #b49a65;
+            background: #30392f;
+            transform: translateY(-1px);
+        }
+
+        button:focus-visible {
+            outline: 3px solid #d3b779;
+            outline-offset: 3px;
+        }
+
+        button:disabled,
+        button:disabled:hover {
+            border-color: #303832;
+            background: #202622;
+            color: #69736b;
+            cursor: not-allowed;
+            opacity: .7;
+            transform: none;
+        }
+
+        button.primary {
+            border-color: #a58c59;
+            background: #8e7548;
+            color: #fffaf0;
+        }
+
+        button.primary:hover {
+            border-color: #cdb47b;
+            background: #a08756;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #353d37;
+        }
+
+        .control-row:last-child {
+            border-bottom: none;
+        }
+
+        .master-control {
+            margin-bottom: 12px;
+        }
+
+        #wine-cooler-feedback {
+            min-height: 1.3em;
+            margin: -8px 0 16px;
+        }
+
+        .control-label {
+            font-size: .9rem;
+            font-weight: 600;
+            color: #e9ece7;
+        }
+
+        .temperature-control-label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .temperature-range {
+            color: #929b93;
+            font-size: .72rem;
+            white-space: nowrap;
+        }
+
+        .toggle-slider {
+            position: relative;
+            width: 52px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .toggle-slider input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider .slider-track {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #252d27;
+            border: 1px solid #465148;
+            border-radius: 28px;
+            transition: background .2s ease, border-color .2s ease;
+        }
+
+        .toggle-slider .slider-track:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 2px;
+            bottom: 2px;
+            background: #929b93;
+            border-radius: 50%;
+            transition: transform .2s ease, background .2s ease;
+        }
+
+        .toggle-slider input:checked + .slider-track {
+            background: #8e7548;
+            border-color: #a58c59;
+        }
+
+        .toggle-slider input:checked + .slider-track:before {
+            transform: translateX(24px);
+            background: #fffaf0;
+        }
+
+        .toggle-slider input:focus-visible + .slider-track {
+            outline: 3px solid #d3b779;
+            outline-offset: 3px;
+        }
+
+        .page-navigation {
+            margin: -20px 0 28px;
+        }
+
+        .page-navigation a {
+            color: #d3b779;
+            font-weight: 650;
+            text-decoration-thickness: 1px;
+            text-underline-offset: 4px;
+        }
+
+        @media (max-width: 580px) {
+            body {
+                padding: 36px 16px;
+            }
+
+            .areas {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+
+            .area {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <p class="version-banner">Version <span th:text="${buildVersion}">unavailable</span></p>
+        <p class="eyebrow">Climate &amp; lighting</p>
+        <h1>Wine Cooler</h1>
+        <p class="intro">Control the lights and temperature in each storage area.</p>
+    </header>
+    <nav class="page-navigation" aria-label="Temperature history">
+        <a href="/chart">View temperature history</a>
+    </nav>
+    <div class="control-row master-control">
+        <span class="control-label">Wine cooler power</span>
+        <label class="toggle-slider">
+            <input type="checkbox" id="wine-cooler-switch" aria-label="Wine cooler power" disabled>
+            <span class="slider-track"></span>
+        </label>
+    </div>
+    <p id="wine-cooler-feedback" class="area-note" role="status" aria-live="polite"></p>
+    <p id="light-feedback" class="area-note" role="status" aria-live="polite"></p>
+    <p id="cooler-feedback" class="area-note" role="status" aria-live="polite"></p>
+    <p id="temperature-feedback" class="area-note" role="status" aria-live="polite"></p>
+
+    <div class="areas">
+        <section class="area" aria-labelledby="upper-heading">
+            <div class="area-heading">
+                <span class="area-icon" aria-hidden="true">↑</span>
+                <div>
+                    <h2 id="upper-heading">Upper Area</h2>
+                    <p class="area-note">Top storage zone</p>
+                </div>
+                <table class="relay-table" aria-label="Upper Area relays">
+                    <thead>
+                    <tr><th colspan="4">Relays</th></tr>
+                    <tr><th scope="col">L</th><th scope="col">I</th><th scope="col">E</th><th scope="col">C</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td><span class="relay-indicator" data-relay-chamber="UPPER" data-relay="lightRelay" data-relay-name="light" data-relay-status="unknown" aria-label="Upper chamber light relay status unknown" title="Upper chamber light relay status unknown"></span></td>
+                        <td><span class="relay-indicator" data-relay-chamber="UPPER" data-relay="internalFanRelay" data-relay-name="internal fan" data-relay-status="unknown" aria-label="Upper chamber internal fan relay status unknown" title="Upper chamber internal fan relay status unknown"></span></td>
+                        <td><span class="relay-indicator" data-relay-chamber="UPPER" data-relay="externalFanRelay" data-relay-name="external fan" data-relay-status="unknown" aria-label="Upper chamber external fan relay status unknown" title="Upper chamber external fan relay status unknown"></span></td>
+                        <td><span class="relay-indicator" data-relay-chamber="UPPER" data-relay="peltierRelay" data-relay-name="peltier" data-relay-status="unknown" aria-label="Upper chamber peltier relay status unknown" title="Upper chamber peltier relay status unknown"></span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="lcd-view">
+                <div class="lcd-content">
+                    <div class="lcd-temperature" id="upper-temp">-- °C</div>
+                    <div class="lcd-status">Upper Zone</div>
+                </div>
+            </div>
+            <div class="controls">
+                <div class="control-row">
+                    <span class="control-label">Light</span>
+                    <label class="toggle-slider">
+                        <input type="checkbox" data-light-chamber="UPPER" aria-label="Upper chamber light" disabled>
+                        <span class="slider-track"></span>
+                    </label>
+                </div>
+                <div class="control-row">
+                    <span class="control-label">Cooler</span>
+                    <label class="toggle-slider">
+                        <input type="checkbox" data-cooler-chamber="UPPER" aria-label="Upper chamber cooler" disabled>
+                        <span class="slider-track"></span>
+                    </label>
+                </div>
+                <div class="control-row temperature-control">
+                    <div class="temperature-control-label">
+                        <span class="control-label">Temperature</span>
+                        <output class="temperature-range" data-temperature-range="UPPER" aria-label="Allowed upper chamber temperature range">Allowed range loading…</output>
+                    </div>
+                    <div class="temperature-controls">
+                        <button type="button" data-temperature-chamber="UPPER" data-temperature-action="up" aria-label="Increase upper chamber default temperature" disabled>↑</button>
+                        <button type="button" data-temperature-chamber="UPPER" data-temperature-action="down" aria-label="Decrease upper chamber default temperature" disabled>↓</button>
+                        <output class="temperature-default" id="upper-default-temp" aria-label="Upper chamber default temperature">-- °C</output>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div class="areas">
+        <section class="area" aria-labelledby="lower-heading">
+            <div class="area-heading">
+                <span class="area-icon" aria-hidden="true">↓</span>
+                <div>
+                    <h2 id="lower-heading">Lower Area</h2>
+                    <p class="area-note">Bottom storage zone</p>
+                </div>
+                <table class="relay-table" aria-label="Lower Area relays">
+                    <thead>
+                    <tr><th colspan="4">Relays</th></tr>
+                    <tr><th scope="col">L</th><th scope="col">I</th><th scope="col">E</th><th scope="col">C</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td><span class="relay-indicator" data-relay-chamber="LOWER" data-relay="lightRelay" data-relay-name="light" data-relay-status="unknown" aria-label="Lower chamber light relay status unknown" title="Lower chamber light relay status unknown"></span></td>
+                        <td><span class="relay-indicator" data-relay-chamber="LOWER" data-relay="internalFanRelay" data-relay-name="internal fan" data-relay-status="unknown" aria-label="Lower chamber internal fan relay status unknown" title="Lower chamber internal fan relay status unknown"></span></td>
+                        <td><span class="relay-indicator" data-relay-chamber="LOWER" data-relay="externalFanRelay" data-relay-name="external fan" data-relay-status="unknown" aria-label="Lower chamber external fan relay status unknown" title="Lower chamber external fan relay status unknown"></span></td>
+                        <td><span class="relay-indicator" data-relay-chamber="LOWER" data-relay="peltierRelay" data-relay-name="peltier" data-relay-status="unknown" aria-label="Lower chamber peltier relay status unknown" title="Lower chamber peltier relay status unknown"></span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="lcd-view">
+                <div class="lcd-content">
+                    <div class="lcd-temperature" id="lower-temp">-- °C</div>
+                    <div class="lcd-status">Lower Zone</div>
+                </div>
+            </div>
+            <div class="controls">
+                <div class="control-row">
+                    <span class="control-label">Light</span>
+                    <label class="toggle-slider">
+                        <input type="checkbox" data-light-chamber="LOWER" aria-label="Lower chamber light" disabled>
+                        <span class="slider-track"></span>
+                    </label>
+                </div>
+                <div class="control-row">
+                    <span class="control-label">Cooler</span>
+                    <label class="toggle-slider">
+                        <input type="checkbox" data-cooler-chamber="LOWER" aria-label="Lower chamber cooler" disabled>
+                        <span class="slider-track"></span>
+                    </label>
+                </div>
+                <div class="control-row temperature-control">
+                    <div class="temperature-control-label">
+                        <span class="control-label">Temperature</span>
+                        <output class="temperature-range" data-temperature-range="LOWER" aria-label="Allowed lower chamber temperature range">Allowed range loading…</output>
+                    </div>
+                    <div class="temperature-controls">
+                        <button type="button" data-temperature-chamber="LOWER" data-temperature-action="up" aria-label="Increase lower chamber default temperature" disabled>↑</button>
+                        <button type="button" data-temperature-chamber="LOWER" data-temperature-action="down" aria-label="Decrease lower chamber default temperature" disabled>↓</button>
+                        <output class="temperature-default" id="lower-default-temp" aria-label="Lower chamber default temperature">-- °C</output>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+<script>
+    function updateTemperatures() {
+        fetch('/api/v1/temperature')
+            .then(response => response.json())
+            .then(data => {
+                if (data && data.length >= 2) {
+                    document.getElementById('upper-temp').textContent = data[0].toFixed(1) + ' °C';
+                    document.getElementById('lower-temp').textContent = data[1].toFixed(1) + ' °C';
+                }
+            })
+            .catch(error => console.error('Failed to fetch temperatures:', error));
+    }
+
+    function setDefaultTemperature(chamber, temperature) {
+        const elementId = chamber === 'UPPER' ? 'upper-default-temp' : 'lower-default-temp';
+        if (Number.isFinite(temperature)) {
+            temperatureDefaults.set(chamber, temperature);
+        } else {
+            temperatureDefaults.delete(chamber);
+        }
+        document.getElementById(elementId).textContent = Number.isFinite(temperature) ? temperature + ' °C' : '-- °C';
+        updateTemperatureControlDisabledState();
+    }
+
+    function updateDefaultTemperatures(chambers) {
+        const temperatures = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.temperatureDefault]));
+        setDefaultTemperature('UPPER', temperatures.get('UPPER'));
+        setDefaultTemperature('LOWER', temperatures.get('LOWER'));
+    }
+
+    const relayIndicators = Array.from(document.querySelectorAll('[data-relay-chamber]'));
+    let relayStatusRefreshPending = false;
+    let relayStatusRefreshRequested = false;
+
+    function setRelayIndicator(indicator, isOn) {
+        const status = isOn === null ? 'unknown' : isOn ? 'on' : 'off';
+        const chamber = indicator.dataset.relayChamber === 'UPPER' ? 'Upper' : 'Lower';
+        const state = status === 'unknown' ? 'status unknown' : status;
+        const label = chamber + ' chamber ' + indicator.dataset.relayName + ' relay ' + state;
+        indicator.dataset.relayStatus = status;
+        indicator.setAttribute('aria-label', label);
+        indicator.title = label;
+    }
+
+    async function updateRelayStatuses() {
+        if (relayStatusRefreshPending) {
+            relayStatusRefreshRequested = true;
+            return;
+        }
+        relayStatusRefreshPending = true;
+        relayIndicators.forEach(indicator => setRelayIndicator(indicator, null));
+
+        try {
+            const [chamberResponse, gpioResponse] = await Promise.all([
+                fetch('/api/v1/chambers'),
+                fetch('/api/v1/gpio/status')
+            ]);
+            if (!chamberResponse.ok || !gpioResponse.ok) {
+                throw new Error('Failed to fetch relay statuses');
+            }
+
+            const [chambers, gpioStatuses] = await Promise.all([chamberResponse.json(), gpioResponse.json()]);
+            if (!Array.isArray(chambers) || !gpioStatuses || typeof gpioStatuses !== 'object' || Array.isArray(gpioStatuses)) {
+                throw new Error('Invalid relay status response');
+            }
+
+            const chambersByLocation = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber]));
+            const statuses = relayIndicators.map(indicator => {
+                const chamber = chambersByLocation.get(indicator.dataset.relayChamber);
+                const relayNumber = chamber && chamber[indicator.dataset.relay];
+                const isOn = Number.isInteger(relayNumber) ? gpioStatuses[String(relayNumber)] : undefined;
+                if (typeof isOn !== 'boolean') {
+                    throw new Error('Missing relay state for ' + indicator.dataset.relayChamber + ' ' + indicator.dataset.relay);
+                }
+                return {indicator, isOn};
+            });
+
+            statuses.forEach(({indicator, isOn}) => setRelayIndicator(indicator, isOn));
+        } catch (error) {
+            console.error('Failed to update relay statuses:', error);
+        } finally {
+            relayStatusRefreshPending = false;
+            if (relayStatusRefreshRequested) {
+                relayStatusRefreshRequested = false;
+                updateRelayStatuses();
+            }
+        }
+    }
+
+    const lightControls = Array.from(document.querySelectorAll('[data-light-chamber]'));
+    const lightStates = new Map();
+    const lightFeedback = document.getElementById('light-feedback');
+    let pendingLightRequests = 0;
+    const coolerControls = Array.from(document.querySelectorAll('[data-cooler-chamber]'));
+    const coolerStates = new Map();
+    const coolerFeedback = document.getElementById('cooler-feedback');
+    let pendingCoolerRequests = 0;
+    const wineCoolerControl = document.getElementById('wine-cooler-switch');
+    const wineCoolerFeedback = document.getElementById('wine-cooler-feedback');
+    let wineCoolerState = null;
+    const temperatureControls = Array.from(document.querySelectorAll('[data-temperature-chamber]'));
+    const temperatureRangeDisplays = Array.from(document.querySelectorAll('[data-temperature-range]'));
+    const temperatureFeedback = document.getElementById('temperature-feedback');
+    const pendingTemperatureRequests = new Set();
+    const temperatureDefaults = new Map();
+    let temperatureLimits = null;
+    let temperatureControlsReady = false;
+
+    wineCoolerControl.addEventListener('change', async () => {
+        const previousState = wineCoolerState;
+        const requestedState = wineCoolerControl.checked;
+        wineCoolerControl.disabled = true;
+        wineCoolerFeedback.textContent = '';
+
+        try {
+            const action = requestedState ? 'on' : 'off';
+            const response = await fetch('/api/v1/winecooler/' + action, {method: 'PUT'});
+            if (!response.ok || (await response.text()).trim() !== 'ok') {
+                throw new Error('Failed to turn ' + action + ' the wine cooler');
+            }
+            wineCoolerState = requestedState ? 'ON' : 'OFF';
+        } catch (error) {
+            wineCoolerControl.checked = previousState === 'ON';
+            wineCoolerFeedback.textContent = 'Unable to update wine cooler power.';
+            console.error('Failed to update wine cooler power:', error);
+        } finally {
+            wineCoolerControl.disabled = wineCoolerState === null;
+        }
+    });
+
+    async function initializeWineCoolerControl() {
+        try {
+            const response = await fetch('/api/v1/winecooler');
+            if (!response.ok) {
+                throw new Error('Failed to fetch wine cooler state');
+            }
+
+            const state = await response.json();
+            if (!['ON', 'OFF'].includes(state)) {
+                throw new Error('Invalid wine cooler state');
+            }
+
+            wineCoolerState = state;
+            wineCoolerControl.checked = state === 'ON';
+            wineCoolerControl.disabled = false;
+        } catch (error) {
+            wineCoolerFeedback.textContent = 'Unable to load wine cooler power state. The control is disabled.';
+            console.error('Failed to initialize wine cooler control:', error);
+        }
+    }
+
+    function canAdjustTemperature(chamber, action) {
+        if (!temperatureControlsReady || pendingTemperatureRequests.has(chamber)) {
+            return false;
+        }
+
+        const currentTemperature = temperatureDefaults.get(chamber);
+        if (!Number.isFinite(currentTemperature) || !temperatureLimits
+            || !Number.isFinite(temperatureLimits.min) || !Number.isFinite(temperatureLimits.max)) {
+            return false;
+        }
+
+        if (action === 'up') {
+            return currentTemperature < temperatureLimits.max;
+        }
+        if (action === 'down') {
+            return currentTemperature > temperatureLimits.min;
+        }
+        return false;
+    }
+
+    function updateTemperatureControlDisabledState() {
+        temperatureControls.forEach(control => {
+            control.disabled = !canAdjustTemperature(control.dataset.temperatureChamber, control.dataset.temperatureAction);
+        });
+    }
+
+    async function initializeTemperatureControls() {
+        try {
+            const [limitsResponse, chambersResponse] = await Promise.all([
+                fetch('/api/v1/temperature/limits'),
+                fetch('/api/v1/chambers')
+            ]);
+            if (!limitsResponse.ok || !chambersResponse.ok) {
+                throw new Error('Failed to fetch temperature limits or chamber states');
+            }
+
+            const [limits, chambers] = await Promise.all([limitsResponse.json(), chambersResponse.json()]);
+            if (!limits || !Number.isFinite(limits.min) || !Number.isFinite(limits.max) || limits.min > limits.max
+                || !Array.isArray(chambers)) {
+                throw new Error('Invalid temperature limits or chamber states');
+            }
+
+            const temperatures = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.temperatureDefault]));
+            if (temperatureControls.some(control => !Number.isFinite(temperatures.get(control.dataset.temperatureChamber)))) {
+                throw new Error('Missing chamber temperature setpoint');
+            }
+
+            temperatureLimits = limits;
+            temperatureRangeDisplays.forEach(display => {
+                display.textContent = 'Allowed range: ' + limits.min + ' to ' + limits.max + ' °C';
+            });
+            updateDefaultTemperatures(chambers);
+            temperatureControlsReady = true;
+        } catch (error) {
+            temperatureFeedback.textContent = 'Unable to load temperature limits or setpoints. Temperature controls are disabled.';
+            temperatureRangeDisplays.forEach(display => display.textContent = 'Allowed range unavailable.');
+            console.error('Failed to initialize temperature controls:', error);
+        } finally {
+            updateTemperatureControlDisabledState();
+        }
+    }
+
+    temperatureControls.forEach(control => {
+        control.disabled = true;
+        control.addEventListener('click', async () => {
+            const chamber = control.dataset.temperatureChamber;
+            const action = control.dataset.temperatureAction;
+            if (control.disabled || !canAdjustTemperature(chamber, action)) {
+                return;
+            }
+
+            let updateSucceeded = false;
+            pendingTemperatureRequests.add(chamber);
+            updateTemperatureControlDisabledState();
+            temperatureFeedback.textContent = '';
+
+            try {
+                const response = await fetch('/api/v1/chamber/' + chamber + '/temperature/' + action, {method: 'PUT'});
+                if (!response.ok) {
+                    throw new Error('Failed to update the ' + chamber.toLowerCase() + ' chamber temperature');
+                }
+                const changed = await response.json();
+                if (typeof changed !== 'boolean') {
+                    throw new Error('Invalid chamber temperature update response');
+                }
+                updateSucceeded = true;
+
+                const stateResponse = await fetch('/api/v1/chambers');
+                if (!stateResponse.ok) {
+                    throw new Error('Failed to refresh chamber temperatures');
+                }
+                const chambers = await stateResponse.json();
+                if (!Array.isArray(chambers)) {
+                    throw new Error('Invalid chamber state response');
+                }
+                const chamberState = chambers.find(state => state.chamberLocation === chamber);
+                if (!chamberState) {
+                    throw new Error('Missing chamber state');
+                }
+
+                setDefaultTemperature(chamber, chamberState.temperatureDefault);
+            } catch (error) {
+                setDefaultTemperature(chamber, null);
+                if (updateSucceeded) {
+                    temperatureFeedback.textContent = 'Unable to refresh the ' + chamber.toLowerCase() + ' chamber temperature.';
+                } else {
+                    temperatureFeedback.textContent = 'Unable to update the ' + chamber.toLowerCase() + ' chamber temperature.';
+                }
+                console.error('Failed to update chamber temperature:', error);
+            } finally {
+                pendingTemperatureRequests.delete(chamber);
+                updateTemperatureControlDisabledState();
+            }
+        });
+    });
+
+    lightControls.forEach(control => {
+        control.disabled = true;
+        control.addEventListener('change', async () => {
+            const chamber = control.dataset.lightChamber;
+            const previousState = lightStates.get(chamber);
+            const requestedState = control.checked;
+            pendingLightRequests++;
+            lightControls.forEach(lightControl => lightControl.disabled = true);
+            lightFeedback.textContent = '';
+
+            try {
+                const action = requestedState ? 'on' : 'off';
+                const response = await fetch('/api/v1/chamber/' + chamber + '/light/' + action, {method: 'PUT'});
+                if (!response.ok || await response.json() !== true) {
+                    throw new Error('Failed to turn ' + action + ' the ' + chamber.toLowerCase() + ' chamber light');
+                }
+                lightStates.set(chamber, requestedState);
+            } catch (error) {
+                control.checked = previousState;
+                lightFeedback.textContent = 'Unable to update the ' + chamber.toLowerCase() + ' chamber light.';
+                console.error('Failed to update chamber light:', error);
+            } finally {
+                pendingLightRequests--;
+                lightControls.forEach(lightControl => lightControl.disabled = pendingLightRequests > 0);
+                updateRelayStatuses();
+            }
+        });
+    });
+
+    async function initializeLightControls() {
+        try {
+            const response = await fetch('/api/v1/chambers');
+            if (!response.ok) {
+                throw new Error('Failed to fetch chamber states');
+            }
+
+            const chambers = await response.json();
+            if (!Array.isArray(chambers)) {
+                throw new Error('Invalid chamber state response');
+            }
+
+            const states = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.lightStatus]));
+            if (lightControls.some(control => !['ON', 'OFF'].includes(states.get(control.dataset.lightChamber)))) {
+                throw new Error('Missing chamber light state');
+            }
+
+            lightControls.forEach(control => {
+                const isOn = states.get(control.dataset.lightChamber) === 'ON';
+                control.checked = isOn;
+                lightStates.set(control.dataset.lightChamber, isOn);
+                control.disabled = false;
+            });
+        } catch (error) {
+            lightFeedback.textContent = 'Unable to load light states. Light controls are disabled.';
+            console.error('Failed to initialize chamber lights:', error);
+        }
+    }
+
+    coolerControls.forEach(control => {
+        control.disabled = true;
+        control.addEventListener('change', async () => {
+            const chamber = control.dataset.coolerChamber;
+            const previousState = coolerStates.get(chamber);
+            const requestedState = control.checked;
+            const requestedShutdown = !requestedState;
+            pendingCoolerRequests++;
+            coolerControls.forEach(coolerControl => coolerControl.disabled = true);
+            coolerFeedback.textContent = '';
+
+            try {
+                const action = requestedShutdown ? 'on' : 'off';
+                const response = await fetch('/api/v1/chamber/' + chamber + '/shutdown/' + action, {method: 'PUT'});
+                if (!response.ok || await response.json() !== requestedShutdown) {
+                    throw new Error('Failed to turn ' + action + ' the ' + chamber.toLowerCase() + ' chamber cooler');
+                }
+                coolerStates.set(chamber, requestedState);
+            } catch (error) {
+                control.checked = previousState;
+                coolerFeedback.textContent = 'Unable to update the ' + chamber.toLowerCase() + ' chamber cooler.';
+                console.error('Failed to update chamber cooler:', error);
+            } finally {
+                pendingCoolerRequests--;
+                coolerControls.forEach(coolerControl => coolerControl.disabled = pendingCoolerRequests > 0);
+                updateRelayStatuses();
+            }
+        });
+    });
+
+    async function initializeCoolerControls() {
+        try {
+            const response = await fetch('/api/v1/chambers');
+            if (!response.ok) {
+                throw new Error('Failed to fetch chamber states');
+            }
+
+            const chambers = await response.json();
+            if (!Array.isArray(chambers)) {
+                throw new Error('Invalid chamber state response');
+            }
+
+            const states = new Map(chambers.map(chamber => [chamber.chamberLocation, chamber.shutdown]));
+            if (coolerControls.some(control => typeof states.get(control.dataset.coolerChamber) !== 'boolean')) {
+                throw new Error('Missing chamber shutdown state');
+            }
+
+            coolerControls.forEach(control => {
+                const isOn = !states.get(control.dataset.coolerChamber);
+                control.checked = isOn;
+                coolerStates.set(control.dataset.coolerChamber, isOn);
+                control.disabled = false;
+            });
+        } catch (error) {
+            coolerFeedback.textContent = 'Unable to load cooler states. Cooler controls are disabled.';
+            console.error('Failed to initialize chamber coolers:', error);
+        }
+    }
+
+    // Initial fetch
+    updateTemperatures();
+
+    // Update every 5 seconds
+    setInterval(updateTemperatures, 5000);
+
+    Promise.all([initializeLightControls(), initializeCoolerControls(), initializeWineCoolerControl(), initializeTemperatureControls(), updateRelayStatuses()]);
+    setInterval(updateRelayStatuses, 5000);
+</script>
+</body>
+</html>
