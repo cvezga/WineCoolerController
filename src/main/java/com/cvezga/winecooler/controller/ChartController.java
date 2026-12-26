@@ -2,7 +2,6 @@ package com.cvezga.winecooler.controller;
 
 import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.service.ChartService;
-import com.cvezga.winecooler.service.ChartService.ChartEntry;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,7 +13,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
-import java.util.List;
 import java.util.Map;
 
 @org.springframework.web.bind.annotation.RestController
@@ -32,18 +30,18 @@ public class ChartController {
     }
 
     /**
-     * Returns temperature history for both chambers within the requested range.
+     * Returns temperature and relay history for both chambers within the requested range.
      * When neither bound is supplied, the range defaults to the previous day;
      * otherwise both bounds must use {@code yyyy-MM-dd HH:mm} and span at least one hour.
      *
      * @param start inclusive range start, or {@code null} when no range is specified
      * @param end inclusive range end, or {@code null} when no range is specified
-     * @return history entries keyed by {@code upper} and {@code lower}
+     * @return temperature histories keyed by {@code upper} and {@code lower}, with relay histories under {@code relayStates}
      * @throws ResponseStatusException if only one bound is provided, either bound is invalid,
      *                                  or the range is reversed or shorter than one hour
      */
     @GetMapping
-    public Map<String, List<ChartEntry>> getTemperatureHistory(
+    public Map<String, Object> getTemperatureHistory(
             @RequestParam(required = false) String start,
             @RequestParam(required = false) String end) {
         LocalDateTime rangeStart;
@@ -70,7 +68,11 @@ public class ChartController {
 
         return Map.of(
                 "upper", chartService.getTemperatureEntries(ChamberLocation.UPPER, rangeStart, rangeEnd),
-                "lower", chartService.getTemperatureEntries(ChamberLocation.LOWER, rangeStart, rangeEnd)
+                "lower", chartService.getTemperatureEntries(ChamberLocation.LOWER, rangeStart, rangeEnd),
+                "relayStates", Map.of(
+                        "upper", chartService.getRelayStateEntries(ChamberLocation.UPPER, rangeStart, rangeEnd),
+                        "lower", chartService.getRelayStateEntries(ChamberLocation.LOWER, rangeStart, rangeEnd)
+                )
         );
     }
 }

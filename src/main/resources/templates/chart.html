@@ -216,10 +216,59 @@
             min-height: 240px;
         }
 
-        #temperature-chart text {
+        #relay-chart {
+            display: block;
+            width: 100%;
+            height: auto;
+            min-height: 300px;
+        }
+
+        #temperature-chart text,
+        #relay-chart text {
             fill: #a9b0aa;
             font-family: inherit;
             font-size: 12px;
+        }
+
+        #relay-chart .state-label-on {
+            fill: #102018;
+        }
+
+        #relay-chart .state-label-off {
+            fill: #f4f1e9;
+        }
+
+        .relay-legend {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            color: #a9b0aa;
+            font-size: .9rem;
+        }
+
+        .relay-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .relay-legend-mark {
+            width: 13px;
+            height: 13px;
+            border-radius: 3px;
+        }
+
+        .relay-legend-mark.on {
+            background: #55bb86;
+        }
+
+        .relay-legend-mark.off {
+            background: #59645e;
+        }
+
+        .relay-legend-mark.unknown {
+            background: #232a25;
+            border: 1px solid #59645e;
         }
 
         .axis-note {
@@ -250,6 +299,10 @@
 
             #temperature-chart {
                 min-height: 200px;
+            }
+
+            #relay-chart {
+                min-height: 240px;
             }
         }
     </style>
@@ -300,11 +353,35 @@
         </div>
         <p class="axis-note">Time is shown in your local timezone.</p>
     </section>
+
+    <section class="chart-card" aria-labelledby="relay-chart-title">
+        <div class="chart-heading">
+            <div>
+                <h2 id="relay-chart-title">Relay states over time</h2>
+                <p class="muted" id="relay-chart-range">Waiting for relay history</p>
+            </div>
+            <div class="relay-legend" aria-label="Relay state legend">
+                <span class="relay-legend-item"><span class="relay-legend-mark on" aria-hidden="true"></span>ON</span>
+                <span class="relay-legend-item"><span class="relay-legend-mark off" aria-hidden="true"></span>OFF</span>
+                <span class="relay-legend-item"><span class="relay-legend-mark unknown" aria-hidden="true"></span>No data</span>
+            </div>
+        </div>
+        <p class="status" id="relay-chart-status" role="status" aria-live="polite">Loading relay history…</p>
+        <div class="chart-wrap">
+            <svg id="relay-chart" viewBox="0 0 900 460" role="img" aria-labelledby="relay-chart-title relay-chart-description">
+                <desc id="relay-chart-description">On and off timelines for the light, internal fan, external fan, and Peltier in both chambers.</desc>
+            </svg>
+        </div>
+        <p class="axis-note">Time is shown in your local timezone.</p>
+    </section>
 </main>
 <script>
     const svg = document.getElementById('temperature-chart');
+    const relaySvg = document.getElementById('relay-chart');
     const statusMessage = document.getElementById('chart-status');
+    const relayStatusMessage = document.getElementById('relay-chart-status');
     const rangeMessage = document.getElementById('chart-range');
+    const relayRangeMessage = document.getElementById('relay-chart-range');
     const refreshButton = document.getElementById('refresh-chart');
     const rangeForm = document.getElementById('range-form');
     const rangeStartInput = document.getElementById('range-start');
@@ -313,6 +390,18 @@
     const chartWidth = 900;
     const chartHeight = 390;
     const margin = {top: 20, right: 24, bottom: 62, left: 70};
+    const relayChartHeight = 460;
+    const relayMargin = {top: 28, right: 24, bottom: 48, left: 178};
+    const relayLanes = [
+        {chamber: 'upper', label: 'Upper · Light', relay: 'light'},
+        {chamber: 'upper', label: 'Upper · Internal fan', relay: 'internalFan'},
+        {chamber: 'upper', label: 'Upper · External fan', relay: 'externalFan'},
+        {chamber: 'upper', label: 'Upper · Peltier', relay: 'peltier'},
+        {chamber: 'lower', label: 'Lower · Light', relay: 'light'},
+        {chamber: 'lower', label: 'Lower · Internal fan', relay: 'internalFan'},
+        {chamber: 'lower', label: 'Lower · External fan', relay: 'externalFan'},
+        {chamber: 'lower', label: 'Lower · Peltier', relay: 'peltier'}
+    ];
     const series = [
         {key: 'upper', label: 'Upper chamber', color: '#e8b75b'},
         {key: 'lower', label: 'Lower chamber', color: '#74c8bc'}
@@ -384,7 +473,115 @@
         rangeMessage.textContent = range ? `${formatDateTime(range.start)} – ${formatDateTime(range.end)}` : 'No time range available';
     }
 
+    function renderRelayEmpty(message, range) {
+        relaySvg.replaceChildren(svgElement('text', {
+            x: chartWidth / 2,
+            y: relayChartHeight / 2,
+            'text-anchor': 'middle'
+        }, message));
+        relayRangeMessage.textContent = range ? `${formatDateTime(range.start)} – ${formatDateTime(range.end)}` : 'No time range available';
+    }
+
+    function renderRelayChart(history, range) {
+        relaySvg.replaceChildren();
+        relayStatusMessage.classList.remove('error');
+
+        const relayEntries = ['upper', 'lower'].flatMap(chamber =>
+            Array.isArray(history?.[chamber]) ? history[chamber].map(entry => ({
+                chamber,
+                relay: entry.relay,
+                time: new Date(entry.timestamp),
+                on: entry.on
+            })).filter(entry => Number.isFinite(entry.time.getTime()) && typeof entry.on === 'boolean') : []
+        );
+        if (relayEntries.length === 0) {
+            relayStatusMessage.textContent = 'No relay state history was recorded in the selected range.';
+            renderRelayEmpty('No state data in range', range);
+            return;
+        }
+
+        const minTime = range.start.getTime();
+        const maxTime = range.end.getTime();
+        const changesInRange = relayEntries.filter(entry => entry.time.getTime() >= minTime && entry.time.getTime() <= maxTime).length;
+        relayStatusMessage.textContent = `Showing relay states for both chambers; ${changesInRange} changes in range.`;
+        const plotWidth = chartWidth - relayMargin.left - relayMargin.right;
+        const plotHeight = relayChartHeight - relayMargin.top - relayMargin.bottom;
+        const laneHeight = plotHeight / relayLanes.length;
+        const x = time => relayMargin.left + ((time - minTime) / (maxTime - minTime)) * plotWidth;
+
+        for (let tick = 0; tick <= 4; tick++) {
+            const time = minTime + ((maxTime - minTime) * tick / 4);
+            const position = x(time);
+            relaySvg.append(
+                svgElement('line', {x1: position, y1: relayMargin.top, x2: position, y2: relayChartHeight - relayMargin.bottom, stroke: '#303832', 'stroke-width': 1}),
+                svgElement('text', {x: position, y: relayChartHeight - relayMargin.bottom + 22, 'text-anchor': 'middle'}, formatLocalTime(new Date(time)))
+            );
+        }
+
+        relayLanes.forEach((lane, index) => {
+            const centerY = relayMargin.top + laneHeight * (index + .5);
+            const barY = centerY - 10;
+            relaySvg.append(
+                svgElement('text', {x: relayMargin.left - 12, y: centerY + 4, 'text-anchor': 'end'}, lane.label),
+                svgElement('rect', {x: relayMargin.left, y: barY, width: plotWidth, height: 20, rx: 4, fill: '#232a25'})
+            );
+
+            const entries = relayEntries.filter(entry => entry.chamber === lane.chamber && entry.relay === lane.relay)
+                .sort((left, right) => left.time - right.time);
+            let currentState = null;
+            let segmentStart = minTime;
+            const drawSegment = (start, end, on) => {
+                if (end <= start) {
+                    return;
+                }
+                const startX = x(start);
+                const endX = x(end);
+                const width = endX - startX;
+                const fill = on ? '#55bb86' : '#59645e';
+                const segment = svgElement('rect', {x: startX, y: barY, width, height: 20, rx: 4, fill});
+                segment.append(svgElement('title', {}, `${lane.label}: ${on ? 'ON' : 'OFF'} from ${formatLocalTime(new Date(start))} to ${formatLocalTime(new Date(end))}`));
+                relaySvg.append(segment);
+                if (width > 44) {
+                    relaySvg.append(svgElement('text', {
+                        x: startX + width / 2,
+                        y: centerY + 4,
+                        'text-anchor': 'middle',
+                        class: on ? 'state-label-on' : 'state-label-off',
+                        'font-size': 10
+                    }, on ? 'ON' : 'OFF'));
+                }
+            };
+
+            entries.forEach(entry => {
+                const eventTime = entry.time.getTime();
+                if (eventTime < minTime) {
+                    currentState = entry.on;
+                    return;
+                }
+                if (eventTime > maxTime) {
+                    return;
+                }
+                if (currentState !== null) {
+                    drawSegment(segmentStart, eventTime, currentState);
+                }
+                currentState = entry.on;
+                segmentStart = Math.max(eventTime, minTime);
+            });
+            if (currentState !== null) {
+                drawSegment(segmentStart, maxTime, currentState);
+            }
+        });
+
+        relaySvg.append(svgElement('text', {
+            x: relayMargin.left + plotWidth / 2,
+            y: relayChartHeight - 8,
+            'text-anchor': 'middle'
+        }, 'Local time'));
+        relayRangeMessage.textContent = `${formatDateTime(range.start)} – ${formatDateTime(range.end)}`;
+    }
+
     function renderChart(history, range) {
+        renderRelayChart(history.relayStates, range);
         const readings = Object.fromEntries(series.map(item => [item.key, validEntries(history[item.key])]));
         const allReadings = series.flatMap(item => readings[item.key]).sort((a, b) => a.time - b.time);
         svg.replaceChildren();
@@ -490,11 +687,15 @@
             renderChart(await response.json(), range);
         } catch (error) {
             svg.replaceChildren();
+            relaySvg.replaceChildren();
             statusMessage.classList.add('error');
+            relayStatusMessage.classList.add('error');
             statusMessage.textContent = error.message === 'Request failed with status 400'
                 ? 'The selected date range is invalid. Check the start and end times.'
                 : error.message;
+            relayStatusMessage.textContent = statusMessage.textContent;
             renderEmpty('Chart unavailable');
+            renderRelayEmpty('Chart unavailable');
             console.error('Failed to load temperature history:', error);
         } finally {
             loading = false;

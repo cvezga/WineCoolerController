@@ -3,6 +3,7 @@ package com.cvezga.winecooler.service;
 import com.cvezga.winecooler.ChartTestDatabase;
 import com.cvezga.winecooler.enums.ChamberLocation;
 import com.cvezga.winecooler.service.ChartService.ChartEntry;
+import com.cvezga.winecooler.service.ChartService.RelayStateEntry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,31 @@ class ChartServiceTest {
         ChartService reopenedService = new ChartService(new JdbcTemplate(fileDataSource(url)));
         assertEquals(List.of(new ChartEntry(timestamp, 14.5)),
                 reopenedService.getTemperatureEntries(ChamberLocation.LOWER));
+    }
+
+    @Test
+    void includesLatestCarryInAndInclusiveRangeChangesForEachChamberAndRelay() {
+        LocalDateTime start = LocalDateTime.of(2025, 4, 1, 10, 0);
+        LocalDateTime end = start.plusHours(1);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "light", start.minusMinutes(20), false);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "light", start.minusMinutes(10), true);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "internalFan", start.minusMinutes(1), true);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "light", start, false);
+        chartService.addRelayStateEntry(ChamberLocation.LOWER, "light", start, false);
+        chartService.addRelayStateEntry(ChamberLocation.LOWER, "peltier", start.plusMinutes(30), true);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "light", end, true);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "light", end.plusMinutes(1), false);
+
+        assertEquals(List.of(
+                        new RelayStateEntry(start.minusMinutes(10), "light", true),
+                        new RelayStateEntry(start.minusMinutes(1), "internalFan", true),
+                        new RelayStateEntry(start, "light", false),
+                        new RelayStateEntry(end, "light", true)),
+                chartService.getRelayStateEntries(ChamberLocation.UPPER, start, end));
+        assertEquals(List.of(
+                        new RelayStateEntry(start, "light", false),
+                        new RelayStateEntry(start.plusMinutes(30), "peltier", true)),
+                chartService.getRelayStateEntries(ChamberLocation.LOWER, start, end));
     }
 
     private DriverManagerDataSource fileDataSource(String url) {
