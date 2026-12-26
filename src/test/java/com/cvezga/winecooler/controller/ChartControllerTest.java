@@ -40,7 +40,9 @@ class ChartControllerTest {
         mockMvc.perform(get("/api/v1/chart"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.upper.length()").value(0))
-                .andExpect(jsonPath("$.lower.length()").value(0));
+                .andExpect(jsonPath("$.lower.length()").value(0))
+                .andExpect(jsonPath("$.relayStates.upper.length()").value(0))
+                .andExpect(jsonPath("$.relayStates.lower.length()").value(0));
     }
 
     @Test
@@ -54,6 +56,26 @@ class ChartControllerTest {
                 .andExpect(jsonPath("$.upper[0].timestamp").exists())
                 .andExpect(jsonPath("$.lower[0].temperature").value(13.25))
                 .andExpect(jsonPath("$.lower[0].timestamp").exists());
+    }
+
+    @Test
+    void addsRelayHistoriesWithoutChangingTemperatureFields() throws Exception {
+        LocalDateTime start = LocalDateTime.of(2025, 4, 1, 10, 0);
+        chartService.addTemperatureEntry(ChamberLocation.UPPER, start, 12.5);
+        chartService.addTemperatureEntry(ChamberLocation.LOWER, start, 13.25);
+        chartService.addRelayStateEntry(ChamberLocation.UPPER, "light", start, true);
+        chartService.addRelayStateEntry(ChamberLocation.LOWER, "peltier", start, false);
+
+        mockMvc.perform(get("/api/v1/chart")
+                        .param("start", "2025-04-01 10:00")
+                        .param("end", "2025-04-01 11:00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.upper[0].temperature").value(12.5))
+                .andExpect(jsonPath("$.lower[0].temperature").value(13.25))
+                .andExpect(jsonPath("$.relayStates.upper[0].relay").value("light"))
+                .andExpect(jsonPath("$.relayStates.upper[0].on").value(true))
+                .andExpect(jsonPath("$.relayStates.lower[0].relay").value("peltier"))
+                .andExpect(jsonPath("$.relayStates.lower[0].on").value(false));
     }
 
     @Test
